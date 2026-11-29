@@ -1,0 +1,36 @@
+# Tasks
+
+## 1. Packaging and install
+
+- [x] 1.1 Add `video = ["opencv-python"]` to `[project.optional-dependencies]` in `pyproject.toml`; `uv lock` updates `uv.lock`. Verify: `uv sync --extra video` succeeds on this Mac (arm64).
+- [x] 1.2 Confirm `requirements.txt` is unchanged by the extra (it is generated from the `app` group). Verify: `scripts/check_requirements.sh` passes.
+- [x] 1.3 Confirm `import flycastsim` works with the `video` extra not installed. Verify: `uv run python -c "import flycastsim"` in an env without the extra.
+
+## 2. Tracking core
+
+- [x] 2.1 Create `src/flycastsim/video/__init__.py` and `video/tracker.py` with a function that takes a sequence of grey frames and two starting points and returns per-frame `butt` and `rod` positions with a lost flag. Uses `cv2.calcOpticalFlowPyrLK` with a forward-backward check; threshold is a named constant. Verify: unit tests in 2.4.
+- [x] 2.2 Guard the `cv2` import: import inside the function that needs it and raise an error naming the `video` extra and `uv sync --extra video`. Verify: `test_video_tracker.py::test_missing_opencv_message` with `cv2` hidden via `sys.modules`.
+- [x] 2.3 Write the result as a `StrokeTracks` with `units="px"`, `fps` from the video, and call the existing `save_tracks`. Scale and RSP come from the user; lost frames are left out of the table. Verify: `test_video_tracker.py::test_written_folder_loads`.
+- [x] 2.4 Tests in `tests/unit/test_video_tracker.py`, using a synthetic video written to `tmp_path` with `cv2.VideoWriter`: moving dot within 1 px (`test_tracks_moving_dot`); fps from video (`test_fps_from_video`); point leaving the frame left blank (`test_lost_point_left_blank`); written folder loads (`test_written_folder_loads`); missing-OpenCV message (`test_missing_opencv_message`). Verify: `uv run --extra video pytest tests/unit/test_video_tracker.py` passes.
+- [x] 2.5 Mark a point lost when its patch in the previous frame has grey-level standard deviation below `FLAT_STD`, so flat background is not tracked. Verify: `test_video_tracker.py::test_flat_patch_is_lost`.
+
+## 3. Interactive UI
+
+- [ ] 3.1 Create `video/ui.py`: highgui window, two clicks on frame 0 to place the points, a key to step frames, a key to re-click either point on the current frame, a key to finish and write the folder. Keep window logic in one class; the core in 2.1 takes no UI input. Verify: manual run on the first real clip (no unit test, see spec).
+- [x] 3.2 Re-click restarts tracking from the clicked frame; rows before it are unchanged. Verify: unit test on the tracker core, `test_video_tracker.py::test_reclick_restarts_from_frame`.
+
+## 4. Example and docs
+
+- [x] 4.1 Add `examples/track_video.py`: `--video <file> --out <folder>`, prints the frame count, lost-frame count and the output path. Verify: `uv run --extra video python examples/track_video.py --help` runs.
+- [x] 4.2 Add a section to `docs/stroke_extraction.rst` on tracking video with the tool, the key bindings, and the lost-point rule. Verify: docs build has no new warnings from this page.
+- [x] 4.3 Note in `docs/planned.rst` that standard tracking formats (Tracker, Kinovea) are a later target. Verify: the item appears in the planned list.
+- [x] 4.4 Update the `flycastsim` description in `.github/copilot-instructions.md` (CLAUDE.md symlink) with the `video/` subpackage and the `track_video.py` command. Verify: `git diff` shows the new lines in that file only.
+
+## 5. Checks
+
+- [x] 5.1 Run `uv run ruff check .`, `uv run lint-imports` (video must not be imported by `fem`), and `uv run pytest` with the extra installed. Verify: all pass.
+- [x] 5.2 Run `openspec validate add-video-point-tracker --strict`. Verify: passes.
+
+## Workflow follow-up
+
+- Track a real clip with the tool and record the forward-backward threshold in `design.md` Open Questions. Then archive with `/opsx:archive`.

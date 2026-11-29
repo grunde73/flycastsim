@@ -18,6 +18,12 @@ progress.  Turn it on with the ``FLYCASTSIM_SHOW_CAST`` environment variable
 
     FLYCASTSIM_SHOW_CAST=1 uv run streamlit run streamlit_app.py
 
+The *Stroke from video* section (tracking rod points in a local video) is
+hidden the same way, behind ``FLYCASTSIM_SHOW_VIDEO``.  It needs OpenCV, so run
+it with the video extra, and it is for local use only::
+
+    FLYCASTSIM_SHOW_VIDEO=1 uv run --extra video streamlit run streamlit_app.py
+
 The example notebooks in ``examples/notebooks/`` are executed by the test
 suite (``tests/unit/test_example_notebooks.py``), so a notebook that stops
 working fails the tests.  Commit them with the outputs cleared, and import

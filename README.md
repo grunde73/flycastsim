@@ -76,7 +76,11 @@ views: **Swingweight**, **Stiffness profiles** (compare the fitted rods) and
 with click-to-place calibration points, and download the result). Steps 3
 and 4 have no section yet. The **Sample fly cast** section (step 5, Cast #1
 with a choice of rod) is still work in progress and hidden by default;
-start the app with `FLYCASTSIM_SHOW_CAST=1` to show it. The app is also
+start the app with `FLYCASTSIM_SHOW_CAST=1` to show it. On your own computer
+the **Stroke from video** section tracks the rod points in a local video
+(needs the video extra: `uv sync --extra video`); start it with
+`FLYCASTSIM_SHOW_VIDEO=1 uv run --extra video streamlit run streamlit_app.py`.
+The app is also
 publicly available at
 [https://share.streamlit.io/grunde73/flycastsim/main](https://share.streamlit.io/grunde73/flycastsim/main)
 (the animations may not work 100% as intended due to limited bandwidth, and

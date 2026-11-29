@@ -67,6 +67,32 @@ The table must be a plain comma-separated file with one header row and a
 decimal point.  Lines starting with ``#`` are skipped.  Readers for the native
 export files of the tracker programs are not included yet.
 
+Tracking with flycastsim
+------------------------------
+The video tool in :mod:`flycastsim.video` tracks the two points and writes the
+track folder.  It needs the ``video`` extra (``uv sync --extra video``)::
+
+    uv run --extra video python examples/track_video.py --video clip.mov \
+        --out my_cast --m-per-px 0.003
+
+In the window: ``k`` sets the two points (click the butt mark, then the rod
+mark); ``n`` and ``p`` step through frames; ``t`` tracks the whole clip and marks
+lost points; ``q`` writes the folder; ``Esc`` quits without writing.
+
+* **Scale:** give ``--m-per-px``, or ``--length-m 0.50`` and click the two ends
+  of a known length on frame 0.
+* **RSP:** ``--rsp-frame`` gives the frame at RSP.  Without it, the first frame
+  is ``t = 0``.
+* **Direction:** ``--casting-direction left`` if the cast goes to the left in
+  the image.
+* **Lost points** are not guessed.  A point is lost when it leaves the frame or
+  fails a forward-backward check, or sits on a patch too flat to follow.  Press ``k`` on a later frame to re-click it,
+  then ``t``.  Frames where either point is lost are left out of ``tracks.csv``.
+
+The written folder works with ``stroke_from_tracks.py --tracks my_cast``.
+Limit: the tracker follows the points with image texture only.  A mark or the
+rod edge tracks best; a plain rod on plain sky may slide along the rod.
+
 Track file format
 ------------------------------
 .. code-block:: json

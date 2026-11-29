@@ -40,6 +40,13 @@ from flycastsim.rod.archive import extract_rod_archive, fitted_rod_zip, measurem
 
 #: Environment variable that turns the *Sample fly cast* section on.
 CAST_SWITCH = "FLYCASTSIM_SHOW_CAST"
+#: Environment variable that turns the *Stroke from video* section on.
+VIDEO_SWITCH = "FLYCASTSIM_SHOW_VIDEO"
+
+
+def _switch_on(name: str) -> bool:
+    """Whether environment variable ``name`` is ``1``, ``true``, ``yes`` or ``on``."""
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def cast_page_enabled() -> bool:
@@ -48,8 +55,12 @@ def cast_page_enabled() -> bool:
     Off unless ``FLYCASTSIM_SHOW_CAST`` is ``1``, ``true``, ``yes`` or ``on``
     (any letter case).  Read on every call so a rerun picks up a change.
     """
-    return os.environ.get(CAST_SWITCH, "").strip().lower() in {
-        "1", "true", "yes", "on"}
+    return _switch_on(CAST_SWITCH)
+
+
+def video_page_enabled() -> bool:
+    """Whether the *Stroke from video* section is offered (``FLYCASTSIM_SHOW_VIDEO``)."""
+    return _switch_on(VIDEO_SWITCH)
 
 
 @st.cache_resource

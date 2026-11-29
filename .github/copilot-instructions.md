@@ -22,12 +22,15 @@ The project is managed with [uv](https://docs.astral.sh/uv/); Python `>=3.12`.
   `app` dependency groups are installed by default.
 - Run the app: `uv run streamlit run streamlit_app.py`. The *Sample fly cast*
   section is hidden unless `FLYCASTSIM_SHOW_CAST=1` is set (see the
-  `app-navigation` spec).
+  `app-navigation` spec). The *Stroke from video* section is hidden unless
+  `FLYCASTSIM_SHOW_VIDEO=1` is set; it needs `--extra video` (local use only).
 - Fit a measured rod: `uv run python examples/rod_profile_fit.py --rod assets/XP590`
   (`--preset quick|full`, `--install` copies the result into the package data)
 - Make a stroke from tracked video points:
   `uv run python examples/stroke_from_tracks.py --demo --out <folder>`
   (`--tracks <folder>` for your own track files)
+- Track the rod points in a video (needs `uv sync --extra video`):
+  `uv run --extra video python examples/track_video.py --video <file> --out <folder> --m-per-px <m>`
 - Run the full test suite: `uv run pytest`
 - Run one test file: `uv run pytest tests/unit/test_fem_verification.py`
 - Run one test: `uv run pytest tests/unit/test_fem_verification.py::<test_name>`
@@ -97,7 +100,9 @@ subpackages, all re-exported through `src/flycastsim/__init__.py`:
   (`StrokeTracks`, `load_tracks`, `save_tracks` for `tracks.json` +
   `tracks.csv`; `stroke_from_tracks` calibrates, smooths and resamples;
   `tracks_from_stroke` makes synthetic tracks), described in
-  `docs/stroke_extraction.rst`.
+  `docs/stroke_extraction.rst`; `video/` tracks the two points in a video
+  with OpenCV optical flow and a click window (optional `video` extra, never
+  imported by `fem`).
 - `rod/` — rod parameters:
   `swingweight.py` (butt-axis moment of inertia from per-section measurements);
   `data.py` (worked-example and measured rods, swingweight CSV loader,

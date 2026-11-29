@@ -38,7 +38,9 @@ from rod_profile_pages import (
     rod_label,
     stiffness_profiles_page,
     upload_fit_page,
+    video_page_enabled,
 )
+from video_pages import video_tracking_page
 
 #: Cast #1 rod choice for the tabulated (original) T&T Paradigm rod.
 TABULATED_ROD = "tabulated"
@@ -48,8 +50,11 @@ TABULATED_ROD = "tabulated"
 #: Sections in workflow order.  The numbers are stable ids, not positions.
 #: *Sample fly cast* is offered only when ``FLYCASTSIM_SHOW_CAST`` is on.
 show_cast = cast_page_enabled()
+show_video = video_page_enabled()
 sections = [("Introduction", 0), ("Simple 1D model", 1),
             ("Rod parameters", 3)]
+if show_video:
+    sections.append(("Stroke from video", 4))
 if show_cast:
     sections.append(("Sample fly cast", 2))
 
@@ -795,3 +800,6 @@ elif topic[1] == 3:
             f"cm uniform cylinder of **{rsg.mass * 1000:.1f} g**, leaving a "
             f"**{rsg.blank_mass * 1000:.1f} g** butt blank with inferred "
             f"balance point {rsg.x_bcm:.3f} m from the butt.")
+
+elif topic[1] == 4:
+    video_tracking_page()

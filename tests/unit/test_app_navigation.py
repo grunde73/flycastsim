@@ -5,19 +5,22 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SWITCH = "FLYCASTSIM_SHOW_CAST"
+VIDEO_SWITCH = "FLYCASTSIM_SHOW_VIDEO"
 CAST = "Sample fly cast"
+VIDEO = "Stroke from video"
 
 
-def _app(monkeypatch, switch=None):
-    """Run the app with the switch unset (``None``) or set to ``switch``."""
+def _app(monkeypatch, switch=None, video=None):
+    """Run the app with the switches unset (``None``) or set to the given values."""
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.syspath_prepend(str(ROOT))
     monkeypatch.chdir(ROOT)
-    if switch is None:
-        monkeypatch.delenv(SWITCH, raising=False)
-    else:
-        monkeypatch.setenv(SWITCH, switch)
+    for name, value in ((SWITCH, switch), (VIDEO_SWITCH, video)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
     return AppTest.from_file(str(ROOT / "streamlit_app.py"),
                              default_timeout=60).run()
 
@@ -96,3 +99,50 @@ def test_hidden_cast_is_not_mentioned(monkeypatch):
     text = _text(app)
     assert "Stiffness profiles" in text
     assert CAST.lower() not in text.lower()
+
+
+@pytest.mark.parametrize("value, shown", [
+    ("1", True), ("TRUE", True), ("on", True), ("yes", True),
+    ("0", False), ("", False), ("maybe", False),
+])
+def test_video_switch_values(value, shown, monkeypatch):
+    """Only 1/true/yes/on (any letter case) turn the video section on."""
+    monkeypatch.syspath_prepend(str(ROOT))
+    from rod_profile_pages import video_page_enabled
+
+    monkeypatch.setenv(VIDEO_SWITCH, value)
+    assert video_page_enabled() is shown
+    monkeypatch.delenv(VIDEO_SWITCH)
+    assert video_page_enabled() is False
+
+
+def test_video_switch_adds_section_before_cast(monkeypatch):
+    """With the video switch on, its section follows Rod parameters, before the cast."""
+    app = _app(monkeypatch, video="1")
+    assert _sections(app) == ["Introduction", "Simple 1D model",
+                              "Rod parameters", VIDEO]
+    app = _app(monkeypatch, switch="1", video="1")
+    assert _sections(app) == ["Introduction", "Simple 1D model",
+                              "Rod parameters", VIDEO, CAST]
+
+
+def test_video_section_without_opencv(monkeypatch):
+    """Without OpenCV the section shows the install hint and no controls."""
+    import importlib.util
+
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec",
+                        lambda name, *a: None if name == "cv2" else real(name, *a))
+    app = _app(monkeypatch, video="1")
+    app.sidebar.selectbox[0].set_value((VIDEO, 4)).run()
+    assert not app.exception
+    assert "uv sync --extra video" in _text(app)
+    assert not app.text_input
+
+
+def test_video_section_renders(monkeypatch):
+    """The video section renders with the switch on, with or without OpenCV."""
+    app = _app(monkeypatch, video="1")
+    app.sidebar.selectbox[0].set_value((VIDEO, 4)).run()
+    assert not app.exception
+    assert "Stroke from video" in _text(app)

@@ -37,6 +37,9 @@ Documentation = "https://grunde73.github.io/flycastsim"
 Repository = "https://github.com/grunde73/flycastsim"
 
 [project.optional-dependencies]
+video = [
+    "opencv-python",
+]
 docs = [
     "sphinx",
     "sphinx-rtd-theme",

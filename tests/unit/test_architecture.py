@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_FILES = ["streamlit_app.py", "rod_profile_pages.py"]
+APP_FILES = ["streamlit_app.py", "rod_profile_pages.py", "video_pages.py"]
 
 
 def _flycastsim_imports(path):

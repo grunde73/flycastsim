@@ -53,9 +53,11 @@ Closing the loop between real casts and the simulation.
   1. From video: **done for tracked points**.  Two points tracked on the rod
      in another program are turned into a stroke by
      :func:`~flycastsim.fem.stroke_from_tracks` (see
-     :doc:`stroke_extraction`).  Still open: reading video and tracking the
-     rod automatically, marking the points in the app, readers for the export
-     files of tracker programs, and a check against real footage.
+     :doc:`stroke_extraction`).  A click-and-track tool for video
+     (:mod:`flycastsim.video`, optical flow) writes these folders directly.
+     Still open: tracking the rod automatically without clicks, marking the
+     points in the app, readers for the standard export formats of tracker
+     programs (Tracker, Kinovea), and a check against real footage.
   2. Import from motion sensor systems.
   3. User defined casting stroke, from config files and from graphical tool
      for defining casting motion (i.e. input from the caster).
