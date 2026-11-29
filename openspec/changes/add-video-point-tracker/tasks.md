@@ -13,6 +13,7 @@
 - [x] 2.3 Write the result as a `StrokeTracks` with `units="px"`, `fps` from the video, and call the existing `save_tracks`. Scale and RSP come from the user; lost frames are left out of the table. Verify: `test_video_tracker.py::test_written_folder_loads`.
 - [x] 2.4 Tests in `tests/unit/test_video_tracker.py`, using a synthetic video written to `tmp_path` with `cv2.VideoWriter`: moving dot within 1 px (`test_tracks_moving_dot`); fps from video (`test_fps_from_video`); point leaving the frame left blank (`test_lost_point_left_blank`); written folder loads (`test_written_folder_loads`); missing-OpenCV message (`test_missing_opencv_message`). Verify: `uv run --extra video pytest tests/unit/test_video_tracker.py` passes.
 - [x] 2.5 Mark a point lost when its patch in the previous frame has grey-level standard deviation below `FLAT_STD`, so flat background is not tracked. Verify: `test_video_tracker.py::test_flat_patch_is_lost`.
+- [x] 2.6 Accept a folder of still images as the source (natural filename order, `fps` required, non-image files ignored); `--fps` on the example. Verify: `test_video_tracker.py::test_folder_natural_order` and `test_folder_needs_fps`.
 
 ## 3. Interactive UI
 
@@ -30,6 +31,17 @@
 
 - [x] 5.1 Run `uv run ruff check .`, `uv run lint-imports` (video must not be imported by `fem`), and `uv run pytest` with the extra installed. Verify: all pass.
 - [x] 5.2 Run `openspec validate add-video-point-tracker --strict`. Verify: passes.
+
+## 6. Extension: points, enhancement, zoom, playback
+
+- [x] 6.1 Generalise `track_points` to named points with per-point first frames (`starts`), returning `(N, K, 2)` and `(N, K)`. Keep the two-point call as a wrapper. Verify: existing `test_video_tracker.py` passes unchanged.
+- [x] 6.2 Test `test_point_starts_later`: a point placed on frame 12 has no position before it and tracks after it. Verify: test passes.
+- [x] 6.3 Add `enhance(grey, background, *, subtract, stretch, clahe)`. Verify: `test_background_subtraction` and `test_enhancement_off_is_identity` pass.
+- [x] 6.4 Add `background_median(path, fps, n=50)` over evenly spaced frames. Verify: on a clip with a moving dot, the median has no dot.
+- [x] 6.5 `write_tracks` takes the names of the stroke `butt` and `rod` and writes the others as extra columns. Verify: `test_extra_point_written`.
+- [x] 6.6 Add `crop_around(frame, centre, half)` returning the crop and its origin, clamped at the frame edge. Verify: `test_crop_maps_to_frame`.
+- [x] 6.7 Window tool: stays two-point and unenhanced; the page is the GUI for these features. Verify: `examples/track_video.py` still runs; the window itself is not changed here.
+- [ ] 6.8 Page features: see `add-video-tracking-page` section 4.
 
 ## Workflow follow-up
 

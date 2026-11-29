@@ -69,17 +69,19 @@ def _overlay(cv2, img: np.ndarray, i: int, keys: dict, result, status: str):
 
 def run_tracker(video, dest, *, name: str, m_per_px: float | None = None,
                 length_m: float | None = None, rsp_frame: int | None = None,
-                casting_direction: str = "right") -> Path | None:
+                casting_direction: str = "right",
+                fps: float | None = None) -> Path | None:
     """Open the tracker window on ``video``; write the folder on ``q``.
 
-    Give exactly one of ``m_per_px`` (typed) or ``length_m`` (two clicks on
-    frame 0 across a known length).  Returns the written ``tracks.json`` path,
-    or ``None`` when the user quit with Esc.
+    ``video`` is a video file or an image folder; a folder needs ``fps``.  Give
+    exactly one of ``m_per_px`` (typed) or ``length_m`` (two clicks on frame 0
+    across a known length).  Returns the written ``tracks.json`` path, or
+    ``None`` when the user quit with Esc.
     """
     if (m_per_px is None) == (length_m is None):
         raise ValueError("give exactly one of m_per_px or length_m")
     cv2 = _cv2()
-    fps, n_frames = video_info(video)
+    fps, n_frames = video_info(video, fps)
     if n_frames < 1:
         raise ValueError(f"video {video} has no frames")
     keys: dict[int, np.ndarray] = {}

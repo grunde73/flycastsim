@@ -146,3 +146,19 @@ def test_video_section_renders(monkeypatch):
     app.sidebar.selectbox[0].set_value((VIDEO, 4)).run()
     assert not app.exception
     assert "Stroke from video" in _text(app)
+
+
+def test_video_page_loads_image_folder(monkeypatch, tmp_path):
+    """A folder of frames loads: the frame-rate field appears and the slider spans it."""
+    cv2 = pytest.importorskip("cv2")
+    import numpy as np
+
+    for i in range(5):
+        cv2.imwrite(str(tmp_path / f"img{i + 1}.png"), np.zeros((40, 40), np.uint8))
+    app = _app(monkeypatch, video="1")
+    app.sidebar.selectbox[0].set_value((VIDEO, 4)).run()
+    app.text_input(key="vid_path").set_value(str(tmp_path)).run()
+    app.number_input(key="vid_fps_folder").set_value(500.0).run()
+    assert not app.exception
+    frame = app.slider(key="vid_frame")
+    assert frame.max == 4

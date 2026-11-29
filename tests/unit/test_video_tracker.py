@@ -136,6 +136,99 @@ def test_overlay_marks_points():
     assert out[30, 40].any()            # points drawn at their position
 
 
+def test_folder_natural_order(tmp_path):
+    from flycastsim.video import grey_frames
+    from flycastsim.video.tracker import video_info
+
+    # Written out of order on purpose; img10 must come after img2.
+    for name, x in (("img10.png", 100), ("img2.png", 40)):
+        frame = np.zeros((60, 160), np.uint8)
+        cv2.circle(frame, (x, 30), 4, 255, -1)
+        cv2.imwrite(str(tmp_path / name), frame)
+    (tmp_path / "Thumbs.db").write_bytes(b"x")          # not a frame: ignored
+    frames = list(grey_frames(tmp_path))
+    assert len(frames) == 2
+    assert frames[0][30, 40] > 0 and frames[1][30, 100] > 0
+    assert video_info(tmp_path, fps=500.0) == (500.0, 2)
+
+
+def test_folder_needs_fps(tmp_path):
+    from flycastsim.video import run_tracker
+
+    cv2.imwrite(str(tmp_path / "img1.png"), np.zeros((20, 20), np.uint8))
+    with pytest.raises(ValueError, match="fps"):
+        run_tracker(tmp_path, tmp_path / "out", name="c", m_per_px=0.003)
+
+
+def test_point_starts_later():
+    from flycastsim.video import track_named
+
+    xs = 40 + 3 * np.arange(40)
+    frames = list(_dot_frames(xs))
+    # Point "tip" enters on frame 12, where the dot is.
+    starts = {"butt": {0: [xs[0], 120.0]},
+              "tip": {12: [xs[12], 120.0]}}
+    res = track_named(frames, starts)
+    assert res.names == ("butt", "tip")
+    assert np.all(np.isnan(res.points[:12, 1]))
+    assert not res.lost[:, 1].any()
+    assert np.all(np.abs(res.points[12:, 1, 0] - xs[12:]) < 1.0)
+
+
+def test_background_subtraction():
+    from flycastsim.video import enhance
+
+    background = np.full((60, 80), 50, np.uint8)
+    frame = background.copy()
+    cv2.circle(frame, (40, 30), 5, 255, -1)
+    out = enhance(frame, background, subtract=True)
+    assert out[30, 40] > 150          # the dot remains
+    assert out[5, 5] == 0             # the background is removed
+
+
+def test_enhancement_off_is_identity():
+    from flycastsim.video import enhance
+
+    frame = np.random.default_rng(0).integers(0, 255, (60, 80), dtype=np.uint8)
+    assert np.array_equal(enhance(frame), frame)
+
+
+def test_background_median_has_no_moving_dot(tmp_path):
+    from flycastsim.video import background_median
+
+    clip = _write_clip(tmp_path / "clip.mp4", 40 + 3 * np.arange(30))
+    background = background_median(clip, n=50)
+    assert background.max() < 128     # the dot is at each pixel for only a frame or two
+
+
+def test_extra_point_written(tmp_path):
+    from flycastsim.fem.tracks import load_tracks
+    from flycastsim.video import track_named, write_tracks
+
+    xs = 40 + 3 * np.arange(40)
+    frames = list(_dot_frames(xs))
+    starts = {"butt": {0: [xs[0], 120.0]}, "rod": {0: [xs[0], 120.0]},
+              "tip": {0: [xs[0], 120.0]}}
+    res = track_named(frames, starts)
+    tracks = load_tracks(write_tracks(res, 240.0, tmp_path, name="c",
+                                      m_per_px=0.003))
+    assert "tip" in tracks.extra
+    assert tracks.butt.shape == (40, 2)
+
+
+def test_crop_maps_to_frame():
+    from flycastsim.video import crop_around
+
+    frame = np.zeros((100, 120), np.uint8)
+    frame[7, 5] = 255
+    crop, (x0, y0) = crop_around(frame, (2, 3), 10)     # near the corner
+    assert (x0, y0) == (0, 0)
+    cy, cx = np.argwhere(crop == 255)[0]
+    assert (x0 + cx, y0 + cy) == (5, 7)
+    crop, (x0, y0) = crop_around(frame, (60, 50), 10)   # interior
+    assert crop.shape == (20, 20) and (x0, y0) == (50, 40)
+
+
 def test_missing_opencv_message(monkeypatch):
     monkeypatch.setitem(sys.modules, "cv2", None)
     with pytest.raises(ImportError, match="uv sync --extra video"):

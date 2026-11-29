@@ -22,12 +22,40 @@ When the switch is on but OpenCV is not installed, the section SHALL show a mess
 - **WHEN** the switch is on and `opencv-python` is missing
 - **THEN** the section shows the install message and no tracking controls (relies on review: the environment lacks OpenCV only in a manual check)
 
-### Requirement: Two points by clicking
-The page SHALL show frames of a video chosen by a local path, let the user step through frames, and take the two points by clicking the frame. The clicks SHALL be the same points the tracker uses (`butt`, `rod`), and a re-click on a later frame SHALL reset tracking from that frame.
+### Requirement: Points by clicking
+The page SHALL show frames of a video file or an image folder chosen by a local path (an image folder needs the frame rate entered on the page), let the user step through frames, and place named points by clicking the frame. A point SHALL be placed on the frame where it first appears; a re-click on a later frame SHALL restart that point from that frame. The page SHALL offer `butt` and `rod` as the default names and let the user add more.
 
 #### Scenario: Points set on frame zero
-- **WHEN** the user clicks the two points on the first frame
-- **THEN** the tracker runs with those points as key frame zero (relies on review; the tracker call itself is tested by `test_video_tracker.py`)
+- **WHEN** the user clicks the `butt` and `rod` points on the first frame
+- **THEN** the tracker runs with those points starting on frame zero (relies on review; the tracker call itself is tested by `test_video_tracker.py`)
+
+### Requirement: Frame-by-frame playback
+The page SHALL show the tracked points on any frame, step frame by frame, and play the clip at a chosen display rate. Playback SHALL stop at the first frame where a tracked point is lost, when the user asks for that.
+
+#### Scenario: Stop at a lost point
+- **WHEN** playback runs with stop-on-failure on and a point is lost on frame 40
+- **THEN** playback stops on frame 40 (relies on review in the browser)
+
+### Requirement: Zoom when placing points
+The page SHALL let the user zoom in on a spot of the frame and place a point there. A click in the zoomed view SHALL place the point at the matching full-frame pixel.
+
+#### Scenario: Zoomed click maps to the frame
+- **WHEN** the user clicks a point in a zoomed crop
+- **THEN** the point is placed at the corresponding full-frame pixel (`tests/unit/test_video_tracker.py::test_crop_maps_to_frame`; the click itself relies on review)
+
+### Requirement: Enhancement controls
+The page SHALL offer background subtraction, contrast stretch and CLAHE before tracking, each switched on separately, and the background choice (median of the clip or a chosen frame).
+
+#### Scenario: Enhancement applied before tracking
+- **WHEN** enhancement is switched on and the clip is tracked
+- **THEN** the tracker reads the enhanced frames (relies on review; the enhancement itself is tested by `test_video_tracker.py`)
+
+### Requirement: Stroke points chosen when saving
+The page SHALL let the user choose which two named points are the stroke `butt` and `rod` when saving, and SHALL write the other points as extra columns.
+
+#### Scenario: Three points saved
+- **WHEN** points `butt`, `rod` and `tip` are tracked and `tip` is an extra point
+- **THEN** the saved folder holds `tip_x` and `tip_y` (relies on review; the writer is tested by `test_video_tracker.py::test_extra_point_written`)
 
 ### Requirement: Result shown before saving
 After tracking, the page SHALL overlay the tracked points on the frames and list the lost frames of each point, and SHALL NOT write the folder until the user asks.

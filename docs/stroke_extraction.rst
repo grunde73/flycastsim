@@ -85,6 +85,16 @@ lost points; ``q`` writes the folder; ``Esc`` quits without writing.
   is ``t = 0``.
 * **Direction:** ``--casting-direction left`` if the cast goes to the left in
   the image.
+* **Source:** a video file, or a folder of still images (TIFF, PNG, JPEG, BMP)
+  read in filename order.  A folder has no frame rate, so give ``--fps``.
+
+The page (*Stroke from video*) goes further: any number of named points, each
+placed on the frame where it first shows (a point that enters the frame later
+is blank before that); enhancement before tracking (subtract a background,
+stretch the contrast, CLAHE), which is not saved in the output; zoom for
+placing points; and frame-by-frame playback that can stop at the first lost
+point.  When saving, choose which two points are the stroke ``butt`` and
+``rod``; the others are written as extra columns.
 * **Lost points** are not guessed.  A point is lost when it leaves the frame or
   fails a forward-backward check, or sits on a patch too flat to follow.  Press ``k`` on a later frame to re-click it,
   then ``t``.  Frames where either point is lost are left out of ``tracks.csv``.

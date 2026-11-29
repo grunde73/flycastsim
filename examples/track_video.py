@@ -24,7 +24,10 @@ from flycastsim.video import run_tracker
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--video", type=Path, required=True, help="video file")
+    parser.add_argument("--video", type=Path, required=True,
+                        help="video file, or a folder of still images")
+    parser.add_argument("--fps", type=float, default=None,
+                        help="frame rate [1/s]; required for an image folder")
     parser.add_argument("--out", type=Path, required=True,
                         help="folder to write tracks.json and tracks.csv to")
     scale = parser.add_mutually_exclusive_group(required=True)
@@ -43,7 +46,8 @@ def main(argv: list[str] | None = None) -> int:
                           name=args.name or args.video.stem,
                           m_per_px=args.m_per_px, length_m=args.length_m,
                           rsp_frame=args.rsp_frame,
-                          casting_direction=args.casting_direction)
+                          casting_direction=args.casting_direction,
+                          fps=args.fps)
     if written is None:
         print("quit without writing")
         return 1

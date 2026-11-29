@@ -8,8 +8,8 @@ without the video tools installed.
 
 ## ADDED Requirements
 
-### Requirement: Two-point tracking through a video
-The tracker SHALL follow two points chosen by the user on a video frame through the following frames, and SHALL write one row per frame with the `butt` and `rod` pixel positions. Frame numbers SHALL start at 0 and the frame rate SHALL be the video's own rate.
+### Requirement: Multi-point tracking through a video
+The tracker SHALL follow any number of named points chosen by the user on video frames through the following frames, and SHALL give one row per frame with the pixel position of each point. The two points `butt` and `rod` SHALL be the default pair. Each point SHALL have a first frame, the frame on which the user placed it. Frame numbers SHALL start at 0 and the frame rate SHALL be the video's own rate, or the given `fps` for an image folder.
 
 #### Scenario: Points follow a moving marker
 - **WHEN** a synthetic video of a bright dot moving along a known path is tracked from the dot's position on the first frame
@@ -18,6 +18,42 @@ The tracker SHALL follow two points chosen by the user on a video frame through 
 #### Scenario: Frame rate comes from the video
 - **WHEN** a video with a stated frame rate is tracked
 - **THEN** the written track's `fps` equals that rate (`test_video_tracker.py::test_fps_from_video`)
+
+### Requirement: Points entering later
+A point placed on a later frame SHALL be tracked from that frame, and SHALL have no position on earlier frames. Those rows SHALL NOT be filled. A point placed again SHALL restart from the new frame, as a re-click does.
+
+#### Scenario: A point enters the frame after frame zero
+- **WHEN** a second point is placed on frame 120 and the clip is tracked
+- **THEN** the point has no position before frame 120 and a tracked position from frame 120 on (`test_video_tracker.py::test_point_starts_later`)
+
+### Requirement: Image enhancement before tracking
+The tracker SHALL follow enhanced frames when the user asks for enhancement. Enhancement SHALL be optional and SHALL consist of background subtraction, a contrast stretch and CLAHE, each switched on separately. The background SHALL be the median of up to 50 frames sampled evenly through the clip, or a frame the user picks. The saved track folder SHALL NOT record the enhancement.
+
+#### Scenario: Background subtraction
+- **WHEN** a frame holding only the static background is subtracted from a frame with a dot on it
+- **THEN** the background is removed and the dot remains (`tests/unit/test_video_tracker.py::test_background_subtraction`)
+
+#### Scenario: Enhancement off
+- **WHEN** no enhancement is chosen
+- **THEN** the frames the tracker reads are the raw frames (`test_video_tracker.py::test_enhancement_off_is_identity`)
+
+### Requirement: Stroke points chosen at export
+When writing a track folder, the user SHALL choose which two points are the stroke `butt` and `rod`. Every other point SHALL be written as extra columns `<name>_x` and `<name>_y`. Rows where the `butt` or `rod` point has no position SHALL be left out.
+
+#### Scenario: Extra point written
+- **WHEN** three points are tracked and `tip` is not chosen for the stroke
+- **THEN** the folder holds the `tip` columns, and loading it gives the same stroke as the two chosen points alone (`tests/unit/test_video_tracker.py::test_extra_point_written`)
+
+### Requirement: Image folder input
+The tracker SHALL also read a folder of still images (TIFF, PNG, JPEG or BMP) as one frame per image, in natural filename order (`img2` before `img10`). A folder has no frame rate, so the user SHALL give `fps` for it, and tracking a folder without `fps` SHALL raise an error that names the `fps` setting. Image files that are not frames (for example `Thumbs.db`) SHALL be ignored.
+
+#### Scenario: Folder read in numeric order
+- **WHEN** a folder holds frames named `img2.png` and `img10.png` and is tracked with `fps` given
+- **THEN** frame 0 is `img2.png` and frame 1 is `img10.png` (`test_video_tracker.py::test_folder_natural_order`)
+
+#### Scenario: Folder without fps
+- **WHEN** a folder is tracked without `fps`
+- **THEN** the tracker raises an error that names `fps` (`test_video_tracker.py::test_folder_needs_fps`)
 
 ### Requirement: Interactive point selection and correction
 The user SHALL choose the two points by clicking them on a frame. The user SHALL be able to re-click either point on any later frame, after which tracking continues from that frame with the new position. Confirming the selection SHALL be a single key press. Checked by: manual test on a real clip, since the window cannot be driven in unit tests.

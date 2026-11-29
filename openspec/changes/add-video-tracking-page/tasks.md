@@ -12,6 +12,16 @@
 - [x] 2.2 Create `video_pages.py` with the page: local path input, frame slider, click capture via `streamlit-image-coordinates`, scale and RSP inputs, track button, overlay, lost-frame list, save button and download. Only public API. Verify: `tests/unit/test_architecture.py::test_app_imports_only_public_api` passes.
 - [x] 2.3 Show the install message when OpenCV is missing. Verify: `test_app_navigation.py::test_video_section_without_opencv` (OpenCV reported missing).
 
+- [ ] 2.4 Page takes an image folder as well as a file; a frame-rate field appears for a folder. Verify: manual check with the raw TIFF folder in 3.1.
+
+## 4. Page extension (points, enhancement, zoom, playback)
+
+- [ ] 4.1 Named points: a name field and "Add point"; placement on the frame where a point first appears; re-click restarts it. Verify: manual run in the browser.
+- [ ] 4.2 Zoom: a crop around a chosen centre, clicks in the crop placed through `crop_around`. Verify: `test_video_tracker.py::test_crop_maps_to_frame`; click by manual run.
+- [ ] 4.3 Enhancement controls (subtract, stretch, CLAHE) and background choice (median of clip or a frame). Verify: manual run; the tracked result looks right on the clip.
+- [ ] 4.4 Frame-by-frame playback at a chosen rate, with stop on the first lost point. Verify: manual run.
+- [ ] 4.5 Save: choose the stroke `butt` and `rod`; other points as extra columns. Verify: saved folder loads with `load_tracks`.
+
 ## 3. Checks
 
 - [ ] 3.1 Manual run: `FLYCASTSIM_SHOW_VIDEO=1 uv run --extra video streamlit run streamlit_app.py`, track a real clip, save, and compare the folder with the one from `examples/track_video.py` on the same clip. Verify: the two folders match.

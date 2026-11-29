@@ -26,6 +26,12 @@ This is a new capability, so a proposal is required (`openspec/config.yaml`:
   install check on macOS (arm64) verifies that the `video` extra imports.
 - No change to the track file format, `stroke_from_tracks`, or any existing
   requirement.
+- Added after the first GUI test (rod point slid off the rod; a dim rod is hard
+  to follow): any number of named points, each placed on its own frame; image
+  enhancement before tracking (background subtraction, contrast stretch, CLAHE);
+  zoom for placing points; frame-by-frame playback with stop on the first lost
+  point; the stroke `butt` and `rod` chosen at export, other points as extra
+  columns.
 - **Future, not in this change:** reading standard tracking exports (Tracker,
   Kinovea) so tracks can come from other programs. Noted so the format choice
   here does not block it.

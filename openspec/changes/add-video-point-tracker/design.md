@@ -64,6 +64,35 @@ writer code.
 **Example script.** `examples/track_video.py` wraps the subpackage: video in,
 track folder out, with `--point` options for a pre-clicked start when re-running.
 
+## Extension: points, enhancement, zoom, playback
+
+**Points as a mapping.** `track_points(frames, starts)` takes
+`starts: dict[str, dict[int, (x, y)]]`: for each point name, the frames where it
+was placed and where. A point is tracked from its first placed frame, and
+restarts at each later placed frame. The result holds `(N, K, 2)` positions and
+`(N, K)` lost flags, with point names in order. The two-point call (`butt`,
+`rod`) is a wrapper over it. Rejected: a list of points per frame, which makes
+re-clicks awkward.
+
+**Enhancement in front of the tracker.** `enhance(grey, background, *, subtract,
+stretch, clahe)` works on one frame. The page passes `map(enhance, ...)` to the
+tracker. Rejected: writing enhanced frames to disk; it costs space and the
+enhancement must not be saved. The background is the median of up to 50 evenly
+spaced frames, or a frame the user picks. The flat-patch check runs on the
+enhanced frame, so `FLAT_STD` may need retuning per enhancement.
+
+**Playback.** The page advances the frame at a chosen rate (default 25 fps, so
+500 fps footage plays 20 times slower). Stop-on-failure checks the lost flags of
+the frame shown.
+
+**Zoom.** A click on the full frame picks a centre; a crop around it is shown
+enlarged, and a click in the crop places a point. `crop_around` returns the crop
+and its origin, so the click maps back to a full-frame pixel. The same approach
+is used in `rod_profile_pages.py`.
+
+**Export.** The stroke `butt` and `rod` are chosen when writing (defaults: the
+first two names). The others are written as extra columns.
+
 ## Risks / Trade-offs
 
 - **[Background lock-on] → forward-backward check and the re-click key.** Also
