@@ -148,6 +148,26 @@ def test_video_section_renders(monkeypatch):
     assert "Stroke from video" in _text(app)
 
 
+def test_browse_fills_path(monkeypatch, tmp_path):
+    """The Browse folder button puts the dialog's pick in the path field."""
+    pytest.importorskip("cv2")
+    import subprocess
+
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"{tmp_path}\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    app = _app(monkeypatch, video="1")
+    app.sidebar.selectbox[0].set_value((VIDEO, 4)).run()
+    app.button[1].click().run()
+    assert not app.exception
+    assert calls and "folder" in " ".join(calls[0])
+    assert app.text_input(key="vid_path").value == str(tmp_path)
+
+
 def test_video_page_loads_image_folder(monkeypatch, tmp_path):
     """A folder of frames loads: the frame-rate field appears and the slider spans it."""
     cv2 = pytest.importorskip("cv2")
@@ -162,3 +182,7 @@ def test_video_page_loads_image_folder(monkeypatch, tmp_path):
     assert not app.exception
     frame = app.slider(key="vid_frame")
     assert frame.max == 4
+    # Zoom shows the full frame beside the crop, with no mode switch.
+    app.checkbox(key="vid_zoom").check().run()
+    assert not app.exception
+    assert "Full frame: click to move the zoom" in _text(app)

@@ -41,6 +41,15 @@ clicks for the points on frame zero, and one click per re-click.
 call. The page caches frames it shows with `st.cache_data`, keyed by path and
 index. Shortcut: no eviction, so a long session holds many frames in memory.
 
+**Zoom: overview above crop.** With zoom on, the full frame (with the crop
+box drawn on it) sits at full page width above the zoomed crop. A click on the full frame moves
+the crop; a click on the crop places the point. No mode switch. The first
+version panned by clicking inside the crop, which moved at most half a crop
+per click and showed no map of where the crop was. Alternatives: a Plotly
+image (wheel zoom, drag pan) was rejected because Streamlit's Plotly events
+return selected data points, not pixel clicks; a custom JavaScript component
+was rejected as too much upkeep for a local tool.
+
 **Section order.** The video section sits after "Rod parameters" and before the
 cast section. The cast requirement says the cast section is listed last, which
 still holds, so that requirement is not changed.

@@ -13,11 +13,12 @@
 - [x] 2.3 Show the install message when OpenCV is missing. Verify: `test_app_navigation.py::test_video_section_without_opencv` (OpenCV reported missing).
 
 - [ ] 2.4 Page takes an image folder as well as a file; a frame-rate field appears for a folder. Verify: manual check with the raw TIFF folder in 3.1.
+- [ ] 2.5 "Browse file" and "Browse folder" buttons open the system file dialog (`osascript` on macOS, which comes to the front; Tk in a subprocess elsewhere) and fill the path field. Verify: `test_app_navigation.py::test_browse_fills_path` with the dialog stubbed; the dialog itself by manual run.
 
 ## 4. Page extension (points, enhancement, zoom, playback)
 
 - [ ] 4.1 Named points: a name field and "Add point"; placement on the frame where a point first appears; re-click restarts it. Verify: manual run in the browser.
-- [ ] 4.2 Zoom: a crop around a chosen centre, clicks in the crop placed through `crop_around`. Verify: `test_video_tracker.py::test_crop_maps_to_frame`; click by manual run.
+- [ ] 4.2 Zoom: full frame (full page width) with the crop box, zoomed crop below it; a click on the full frame moves the crop, a click in the crop places the point through `crop_around`; no mode switch. Verify: `test_video_tracker.py::test_crop_maps_to_frame`; panning and clicks by manual run.
 - [ ] 4.3 Enhancement controls (subtract, stretch, CLAHE) and background choice (median of clip or a frame). Verify: manual run; the tracked result looks right on the clip.
 - [ ] 4.4 Frame-by-frame playback at a chosen rate, with stop on the first lost point. Verify: manual run.
 - [ ] 4.5 Save: choose the stroke `butt` and `rod`; other points as extra columns. Verify: saved folder loads with `load_tracks`.

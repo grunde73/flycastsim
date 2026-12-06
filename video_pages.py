@@ -7,6 +7,8 @@ offered only when ``FLYCASTSIM_SHOW_VIDEO`` is on (see ``rod_profile_pages``).
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +41,38 @@ SCALE_END = "Scale end (known length)"
 ZOOM_FACTOR = 3          # the zoomed crop is shown at this multiple of frame pixels
 SAMPLE_FRAMES = 50       # background median over this many evenly spaced frames
 
+# Tk dialog run as its own process: Tk on macOS must own the main thread.
+_PICK = """
+import sys, tkinter as tk
+from tkinter import filedialog
+root = tk.Tk(); root.withdraw(); root.attributes("-topmost", True)
+pick = filedialog.askdirectory if sys.argv[1] == "folder" else filedialog.askopenfilename
+print(pick(initialdir=sys.argv[2]) or "")
+"""
+
+
+def _browse(kind: str) -> None:
+    """Pick a ``file`` or ``folder`` in the system dialog; put it in the path field."""
+    start = Path(st.session_state.get("vid_path") or "~").expanduser()
+    start = start if start.is_dir() else start.parent
+    if not start.is_dir():
+        start = Path.home()
+    if sys.platform == "darwin":
+        # Tk window from a background process opens behind the browser; osascript comes to front.
+        what = "folder" if kind == "folder" else "file"
+        cmd = ["osascript", "-e", "on run argv", "-e", "activate", "-e",
+               f"POSIX path of (choose {what} default location (POSIX file (item 1 of argv)))",
+               "-e", "end run", str(start)]
+    else:
+        cmd = [sys.executable, "-c", _PICK, kind, str(start)]
+    out = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603  fixed script, local app
+    if "(-128)" in out.stderr:   # user pressed Cancel
+        return
+    if out.returncode != 0:
+        st.session_state["vid_browse_error"] = out.stderr.strip().splitlines()[-1:]
+    elif out.stdout.strip():
+        st.session_state["vid_path"] = out.stdout.strip()
+
 
 def _opencv_available() -> bool:
     return importlib.util.find_spec("cv2") is not None
@@ -69,7 +103,7 @@ def _state(path: str) -> dict:
                  "starts": {name: {} for name in DEFAULT_POINTS},
                  "result": None, "result_opts": None, "m_per_px": None,
                  "length_m": 0.5, "pending": [], "last_click": None,
-                 "zoom_centre": None, "playing": False}
+                 "last_pan": None, "zoom_centre": None, "playing": False}
         st.session_state["vid"] = store
         st.session_state["vid_frame"] = 0
     return store
@@ -127,24 +161,31 @@ def _viewer(ctx: dict) -> None:
     drawn = draw_tracks(view, state["result"], i, keys)
     height, width = drawn.shape[:2]
 
-    zoom = ctx["zoom"]
-    if zoom:
+    targets = names + ([SCALE_END] if ctx["scale_mode"] == "From a known length" else [])
+    target = st.radio("A click places", targets, horizontal=True, key="vid_target")
+    full = Image.fromarray(np.ascontiguousarray(drawn[:, :, ::-1]))
+    if ctx["zoom"]:
         if state["zoom_centre"] is None:
             state["zoom_centre"] = (width / 2, height / 2)
         size = min(2 * ctx["half"], height, width)
         _, origin = crop_around(drawn, state["zoom_centre"], ctx["half"])
-        image = Image.fromarray(np.ascontiguousarray(drawn[:, :, ::-1]))
-        image = image.crop((origin[0], origin[1], origin[0] + size, origin[1] + size))
+        image = full.crop((origin[0], origin[1], origin[0] + size, origin[1] + size))
         image = image.resize((size * ZOOM_FACTOR, size * ZOOM_FACTOR))
         crop_px = size
-        mode = st.radio("Clicks", ["Set zoom centre", "Place points"], horizontal=True,
-                        key="vid_zoom_mode")
+        overview = full.copy()
+        ImageDraw.Draw(overview).rectangle(
+            (origin[0], origin[1], origin[0] + size, origin[1] + size),
+            outline=(255, 255, 0), width=max(2, width // 300))
+        st.caption("Full frame: click to move the zoom")
+        pan = streamlit_image_coordinates(overview, width="stretch",
+                                          image_format="JPEG", key="vid_overview")
+        if pan and pan != state["last_pan"]:
+            state["last_pan"] = pan
+            state["zoom_centre"] = _to_full(pan, (0, 0), width)
+            st.rerun(scope="app")
     else:
-        image = Image.fromarray(np.ascontiguousarray(drawn[:, :, ::-1]))
-        origin, crop_px, mode = (0, 0), width, "Place points"
+        image, origin, crop_px = full, (0, 0), width
 
-    targets = names + ([SCALE_END] if ctx["scale_mode"] == "From a known length" else [])
-    target = st.radio("A click places", targets, horizontal=True, key="vid_target")
     if target == SCALE_END:
         draw = ImageDraw.Draw(image)
         for x, y in state["pending"]:
@@ -152,14 +193,15 @@ def _viewer(ctx: dict) -> None:
             cy = (y - origin[1]) * image.height / crop_px
             draw.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), outline=(255, 255, 0), width=2)
 
-    click = streamlit_image_coordinates(image, width="stretch", image_format="JPEG",
-                                        key="vid_click")
+    if ctx["zoom"]:
+        st.caption(f"Zoom x{ZOOM_FACTOR}: click to place {target}")
+    # Zoom shown at its own size, so a full-width square crop does not overflow the screen.
+    click = streamlit_image_coordinates(image, width=image.width if ctx["zoom"] else "stretch",
+                                        image_format="JPEG", key="vid_click")
     if click and click != state["last_click"]:
         state["last_click"] = click
         xy = _to_full(click, origin, crop_px)
-        if mode == "Set zoom centre":
-            state["zoom_centre"] = xy
-        elif target == SCALE_END:
+        if target == SCALE_END:
             state["pending"].append(xy)
             if len(state["pending"]) == 2:
                 state["m_per_px"] = scale_from_clicks(*state["pending"], state["length_m"])
@@ -183,7 +225,7 @@ def _viewer(ctx: dict) -> None:
 
 
 def _points_controls(state: dict) -> None:
-    col_name, col_add = st.columns([3, 1])
+    col_name, col_add = st.columns([2, 1], vertical_alignment="bottom")
     new = col_name.text_input("New point name", key="vid_newname")
     if col_add.button("Add point") and new.strip() and new.strip() not in state["names"]:
         state["names"].append(new.strip())
@@ -249,11 +291,30 @@ def video_tracking_page() -> None:
     if not _opencv_available():
         st.info(INSTALL_HINT)
         return
+    with st.sidebar:
+        ctx = _controls()
+    if ctx is None:
+        st.info("Choose a video file or image folder in the sidebar.")
+        return
+    if ctx["state"]["playing"]:
+        st.fragment(run_every=1.0 / ctx["rate"])(_viewer)(ctx)
+    else:
+        _viewer(ctx)
+    _save_section(ctx["state"], Path(ctx["path"]), ctx["fps_used"], ctx["n_frames"])
 
+
+def _controls() -> dict | None:
+    """Setup controls (shown in the sidebar); None until a clip is loaded."""
+    st.divider()
     path_text = st.text_input("Video file or image folder (path on this computer)",
                               key="vid_path").strip()
+    left, right = st.columns(2)
+    left.button("Browse file...", on_click=_browse, args=("file",))
+    right.button("Browse folder...", on_click=_browse, args=("folder",))
+    if err := st.session_state.pop("vid_browse_error", None):
+        st.error(f"File dialog failed: {' '.join(err) or 'no message'}")
     if not path_text:
-        return
+        return None
     path = Path(path_text).expanduser()
     if path.is_dir():
         frame_rate = st.number_input("Frame rate of the images [1/s]", min_value=0.0,
@@ -262,15 +323,15 @@ def video_tracking_page() -> None:
         frame_rate = None
     else:
         st.error(f"No file or folder at {path}")
-        return
+        return None
     try:
         fps, n_frames = _info(str(path), frame_rate)
     except ValueError as exc:
         st.error(str(exc))
-        return
+        return None
     if n_frames < 1:
         st.error(f"{path} has no frames")
-        return
+        return None
     state = _state(str(path))
     st.caption(f"{fps:.4g} frames per second, {n_frames} frames")
 
@@ -298,12 +359,7 @@ def video_tracking_page() -> None:
         state["playing"] = not state["playing"]
         st.rerun()
 
-    ctx = {"path": str(path), "fps": frame_rate, "n_frames": n_frames, "state": state,
-           "opts": opts, "zoom": zoom, "half": half, "scale_mode": scale_mode,
-           "stop_on_fail": stop_on_fail}
-    if state["playing"]:
-        st.fragment(run_every=1.0 / rate)(_viewer)(ctx)
-    else:
-        _viewer(ctx)
     _tracking(state, str(path), frame_rate, opts)
-    _save_section(state, path, fps, n_frames)
+    return {"path": str(path), "fps": frame_rate, "fps_used": fps, "n_frames": n_frames,
+            "state": state, "opts": opts, "zoom": zoom, "half": half,
+            "scale_mode": scale_mode, "stop_on_fail": stop_on_fail, "rate": rate}

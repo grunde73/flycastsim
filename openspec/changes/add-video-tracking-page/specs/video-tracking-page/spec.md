@@ -23,7 +23,7 @@ When the switch is on but OpenCV is not installed, the section SHALL show a mess
 - **THEN** the section shows the install message and no tracking controls (relies on review: the environment lacks OpenCV only in a manual check)
 
 ### Requirement: Points by clicking
-The page SHALL show frames of a video file or an image folder chosen by a local path (an image folder needs the frame rate entered on the page), let the user step through frames, and place named points by clicking the frame. A point SHALL be placed on the frame where it first appears; a re-click on a later frame SHALL restart that point from that frame. The page SHALL offer `butt` and `rod` as the default names and let the user add more.
+The page SHALL show frames of a video file or an image folder chosen by a local path, typed or picked in the system file dialog (an image folder needs the frame rate entered on the page), let the user step through frames, and place named points by clicking the frame. A point SHALL be placed on the frame where it first appears; a re-click on a later frame SHALL restart that point from that frame. The page SHALL offer `butt` and `rod` as the default names and let the user add more.
 
 #### Scenario: Points set on frame zero
 - **WHEN** the user clicks the `butt` and `rod` points on the first frame
@@ -37,7 +37,11 @@ The page SHALL show the tracked points on any frame, step frame by frame, and pl
 - **THEN** playback stops on frame 40 (relies on review in the browser)
 
 ### Requirement: Zoom when placing points
-The page SHALL let the user zoom in on a spot of the frame and place a point there. A click in the zoomed view SHALL place the point at the matching full-frame pixel.
+The page SHALL let the user zoom in on a spot of the frame and place a point there. With zoom on, the page SHALL show the full frame, with the zoomed area marked as a box, at full page width above the zoomed view. A click on the full frame SHALL move the zoomed view there without placing a point. A click in the zoomed view SHALL place the point at the matching full-frame pixel.
+
+#### Scenario: Overview click pans the zoom
+- **WHEN** zoom is on and the user clicks the full-frame view
+- **THEN** the zoomed view is centred on the clicked pixel, kept inside the frame, and no point is placed (relies on review in the browser)
 
 #### Scenario: Zoomed click maps to the frame
 - **WHEN** the user clicks a point in a zoomed crop
