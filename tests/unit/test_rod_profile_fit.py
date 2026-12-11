@@ -306,10 +306,10 @@ def test_recovers_irregular_frame_loads():
 
 
 def test_write_component_round_trip(tmp_path):
-    """A fit result written as an FEM component loads back unchanged."""
+    """A fit result written as a rod component file loads back unchanged."""
     from types import SimpleNamespace
 
-    from flycastsim.fem.components import load_component
+    from flycastsim.rod.fitted import _read_profile
     from flycastsim.rod.profile_fit import ProfileFitResult
 
     ei_model = MonotoneLogEI(S_C, L, n_coef=7)
@@ -331,10 +331,10 @@ def test_write_component_round_trip(tmp_path):
                                notes=["fitted for a test"])
     assert (tmp_path / "rod" / "rod.csv").read_text().startswith(
         "# fitted for a test")
-    comp = load_component(path)
-    assert comp.length == pytest.approx(L)
-    assert comp.EI == pytest.approx(res.EI(comp.s), rel=1e-4)   # 6 digits
-    assert comp.m == pytest.approx(res.mu(comp.s), rel=1e-4, abs=1e-9)
+    _meta, comp = _read_profile(path)
+    assert comp["length"] == pytest.approx(L)
+    assert comp["EI"] == pytest.approx(res.EI(comp["s"]), rel=1e-4)   # 6 digits
+    assert comp["m"] == pytest.approx(res.mu(comp["s"]), rel=1e-4, abs=1e-9)
     summary = res.summary()
     assert summary["frame_added_mass_kg"] == pytest.approx([0.015])
     assert summary["section_mass_kg"] == pytest.approx(mass_model.masses)
@@ -342,18 +342,18 @@ def test_write_component_round_trip(tmp_path):
 
 @pytest.mark.parametrize("rod", ["PA905", "XP590", "TCR590"])
 def test_bundled_fitted_rods_load(rod):
-    """The packaged fitted rods load as FEM components with a decreasing
+    """The packaged fitted rods load as rod components with a decreasing
     stiffness and a positive mass density along the whole rod."""
     from importlib.resources import files
 
-    from flycastsim.fem.components import load_component
+    from flycastsim.rod.fitted import _read_profile
 
-    comp = load_component(files("flycastsim") / "data" / "components"
-                          / "fitted_rods" / rod / "rod.json")
-    assert comp.kind == "rod"
-    assert 2.7 < comp.length < 2.75
-    assert np.all(np.diff(comp.EI) <= 1e-9)
-    assert np.all(comp.m > 0)
+    meta, comp = _read_profile(files("flycastsim") / "data" / "components"
+                               / "fitted_rods" / rod / "rod.json")
+    assert meta["kind"] == "rod"
+    assert 2.7 < comp["length"] < 2.75
+    assert np.all(np.diff(comp["EI"]) <= 1e-9)
+    assert np.all(comp["m"] > 0)
 
 
 def test_fitted_rod_from_folder(tmp_path):

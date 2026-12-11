@@ -7,45 +7,18 @@ import streamlit as st
 from flycastsim import (
     RodSection,
     animate_brick_spring,
-    animate_fly_cast,
     brick_spring_simple,
-    load_cast1_frames,
     plot_brick_spring,
-    plot_cast_snapshots,
-    plot_cast_speeds,
-    plot_chord_comparison,
     plot_swingweight_contributions,
-    plot_tip_deflection,
 )
 from flycastsim import swingweight as estimate_swingweight
-from flycastsim.fem import (
-    CAST1_LINE_ETA,
-    CAST1_LINE_OUT,
-    CAST1_ROD_LENGTH,
-    line_head_mass_grams,
-    line_mass_per_length,
-    load_stroke,
-    node_index_from_tip,
-    node_speed,
-    rigid_lever_speed,
-    simulate_cast1,
-)
-from flycastsim.rod import FittedRod, load_example_rods, load_measured_rods
+from flycastsim.rod import load_example_rods, load_measured_rods
 from rod_profile_pages import (
-    available_fitted_rods,
     cast_page_enabled,
-    code_version,
-    rod_label,
     stiffness_profiles_page,
     upload_fit_page,
     video_page_enabled,
 )
-from video_pages import video_tracking_page
-
-#: Cast #1 rod choice for the tabulated (original) T&T Paradigm rod.
-TABULATED_ROD = "tabulated"
-
-
 
 #: Sections in workflow order.  The numbers are stable ids, not positions.
 #: *Sample fly cast* is offered only when ``FLYCASTSIM_SHOW_CAST`` is on.
@@ -285,253 +258,9 @@ elif topic[1] == 1:
 
 
 elif topic[1] == 2:
-    st.write("""
-    # Cast #1 — *The Rod & The Cast*
-    Reproducing **Cast #1** from Løvoll & Borger's study
-    *[The Rod & The Cast](https://www.sexyloops.com/articles/rodcast.shtml)*
-    — the uploaded high-speed clip `cast01_m1` (caster: **Mathias
-    Lilleheim**, **T&T Paradigm 9 ft 5-wt**, recorded at ~500 fps).
+    from cast_pages import cast_page
 
-    The FEM rod is driven by the **rod-butt angle fitted to the footage**:
-    the rod starts **up and back** and sweeps **clockwise** down toward the
-    vertical as the loop forms — the tip stays elevated throughout.  The
-    casting hand is also **hauled forward** (translated) as it rotates, and
-    the full **~12.7 m line + leader** is modelled, **laid out behind** the
-    caster at the start tilted ~5° below horizontal (line end lowest, rod
-    tip highest) so the line **loads the rod**.  Pick the **AFTM line
-    weight** in the sidebar (heavier line = more loading).  The simulated
-    **rod chord length** (tip to a base point ~30 cm up the rod blank) is
-    compared against the
-    measured curve.  Time
-    is measured relative to **RSP** (Rod Straight Position, *t = 0*); the
-    four event frames (MAV/MCL/RSP/MCF) all fall in the first ~0.69 s of
-    real time (frames 243–346, RSP = frame 317), within the first 12 s of
-    normal-speed playback.
-    """)
-
-    if show_intro:
-        st.warning(
-            "**What is and isn't matched.** Air drag can be toggled below, "
-            "and the full ~12.7 m line + leader is modelled, laid out "
-            "behind the caster at the start tilted ~5° below horizontal "
-            "(line end lowest, rod tip highest). The AFTM line weight is "
-            "adjustable (heavier line loads the rod more). A little "
-            "line-only damping keeps that floppy layout stable while "
-            "the rod stays elastic. The driving rod-butt motion is still an "
-            "**idealized angle sweep fitted by eye** with a simple forward "
-            "haul. Because the line is a single floppy subdomain (no "
-            "leader/fly boundaries) it cannot unroll into a crisp loop — the "
-            "heavy tilted line loads the rod deeply and the rod rebounds "
-            "slightly after the stop. The match is therefore qualitative: the "
-            "rod *geometry* (up-back start, clockwise loading sweep, tip "
-            "elevated) and the loading/straightening of the chord, not exact "
-            "magnitudes."
-        )
-
-    st.sidebar.write("## Rod & line (Cast #1)")
-    line_weight = st.sidebar.select_slider(
-        "Fly-line weight (AFTM)", options=[3, 4, 5, 6, 7, 8], value=5,
-        help="Heavier lines carry more mass and load the rod more. "
-             "5-wt matches the T&T Paradigm rig. The line mass profile is "
-             "loaded from the bundled component data and scaled to this "
-             "AFTM weight.")
-    line_out = CAST1_LINE_OUT
-    line_g = (line_mass_per_length(line_weight)
-              * line_out * 1000.0)
-    head_g = line_head_mass_grams(line_weight)
-    st.sidebar.caption(
-        f"AFTM {line_weight}-wt: **{head_g:.1f} g** per 30 ft head — "
-        f"modelled line+leader ~**{line_g:.1f} g** over {line_out:.1f} m "
-        f"(tapered profile from the component data files)")
-    fitted = available_fitted_rods()
-    rod_options = [TABULATED_ROD] + list(fitted)
-    rod_key = st.sidebar.selectbox(
-        "Rod", rod_options,
-        format_func=lambda k: ("T&T Paradigm 9 ft 5-wt — tabulated "
-                               "(original)" if k == TABULATED_ROD else
-                               rod_label(k, fitted[k])),
-        help="The tabulated rod is the hand-made T&T Paradigm profile the "
-             "Cast #1 stroke was tuned with. The fitted rods have stiffness "
-             "and mass profiles measured from static bend tests (see *Rod "
-             "parameters → Stiffness profiles*); they are much softer, so "
-             "the match with the footage changes.")
-    rod_diameter = "cast1"
-    rod_length = CAST1_ROD_LENGTH
-    if rod_key != TABULATED_ROD:
-        rod = fitted[rod_key]
-        rod_length = rod.length
-        st.sidebar.caption(
-            f"EI {rod.EI(rod.s_clamp):.1f} → {rod.EI(rod.length - 0.3):.2f} "
-            f"N·m² (clamp → 0.3 m from tip), mass {rod.mass_g:.0f} g, "
-            f"swingweight {rod.swingweight_gm2:.0f} g·m²")
-        diameter_mode = st.sidebar.radio(
-            "Rod diameter (air drag)", ["Cast #1 taper", "Linear taper"],
-            horizontal=True,
-            help="The bend tests do not measure the diameter, which only "
-                 "matters for air drag. *Cast #1 taper* stretches the "
-                 "tabulated rod's 12 → 4 mm taper to this rod's length.")
-        if diameter_mode == "Linear taper":
-            c1, c2 = st.sidebar.columns(2)
-            d_butt = c1.number_input("Butt [mm]", 2.0, 25.0, 12.0, 0.5)
-            d_tip = c2.number_input("Tip [mm]", 0.5, 10.0, 4.0, 0.5)
-            rod_diameter = (d_butt * 1e-3, d_tip * 1e-3)
-    rod_ei_scale = st.sidebar.slider(
-        "Rod stiffness scale", 0.5, 2.0, 1.0, 0.05,
-        help="Multiplier on the selected rod's bending-stiffness (EI) "
-             "profile. 1.0 is the profile as tabulated or fitted.")
-    st.sidebar.write("## Numerics")
-    n_nodes = st.sidebar.select_slider(
-        "Grid nodes", options=[101, 121, 141], value=101,
-        help="Total nodes split across rod/line/leader by length. The "
-             "full-length floppy line needs a fairly fine grid "
-             "(>= 101) to stay numerically stable.")
-    air_drag = st.sidebar.checkbox("Air drag (Reynolds law)", value=False)
-    damping_on = st.sidebar.checkbox("Material damping (Kelvin–Voigt)",
-                                     value=False)
-    show_snapshots = st.sidebar.checkbox("Show stroboscopic snapshots",
-                                         value=True)
-    show_rigid_rod = st.sidebar.checkbox("Show imaginary rigid rod",
-                                         value=False)
-    line_speed_dist = st.sidebar.slider(
-        "Line speed point — distance from line tip [m]",
-        0.0, float(round(CAST1_LINE_OUT, 1)), 0.0, 0.5,
-        help="Where to measure line speed: arc-length distance back from the "
-             "line/leader tip (0 = the fly tip). Display-only — changing it "
-             "re-reads the last run, no re-simulation needed.")
-
-    run_clicked = st.sidebar.button("Run simulation", type="primary",
-                                    width='stretch')
-
-    rod_folder = (None if rod_key == TABULATED_ROD
-                  else str(fitted[rod_key].folder))
-    params = (line_weight, rod_folder, rod_diameter, rod_ei_scale, n_nodes,
-              air_drag, damping_on)
-
-    # Persisted on disk (survives restarts); ``code`` (the package source
-    # fingerprint) invalidates it when the simulator changes.
-    @st.cache_data(show_spinner="Simulating Cast #1...", persist="disk")
-    def _run_cast1(line_weight, rod_folder, rod_diameter, rod_ei_scale,
-                   n_nodes, air_drag, damping_on, code):
-        eta_rod = 2.5e-3 if damping_on else 0.0
-        # The tilted-back line layout needs a little line damping to stay
-        # stable; keep that floor and add a touch more when the user opts in.
-        eta_line = max(CAST1_LINE_ETA, 1.0e-3 if damping_on else 0.0)
-        rod = (None if rod_folder is None
-               else FittedRod.from_folder(rod_folder).component)
-        return simulate_cast1(line_weight=line_weight,
-                              rod=rod, rod_diameter=rod_diameter,
-                              rod_ei_scale=rod_ei_scale,
-                              n_nodes=n_nodes, air_drag=air_drag,
-                              eta_rod=eta_rod, eta_line=eta_line)
-
-    # The simulator only runs when the user clicks **Run simulation** — not
-    # on every parameter tweak.  Results (and the parameters they were run
-    # with) are kept in session state so the page can re-render cheaply.
-    if run_clicked:
-        st.session_state["cast1_results"] = _run_cast1(*params,
-                                                        code_version())
-        st.session_state["cast1_params"] = params
-        st.session_state["cast1_rod_length"] = rod_length
-
-    # Event frames from the footage are always shown, run or not.
-    st.write("### Real cast — event frames (from the footage)")
-    frames = load_cast1_frames()
-    if frames:
-        cols = st.columns(len(frames))
-        for col, (path, cap) in zip(cols, frames):
-            col.image(path, caption=cap, width='stretch')
-    else:
-        st.info("Event frames not found (expected in `assets/cast1/`).")
-
-    if "cast1_results" not in st.session_state:
-        st.info("Set the rod, line and numerics parameters in the sidebar, "
-                "then click **Run simulation** to simulate Cast #1.")
-        st.stop()
-
-    if st.session_state.get("cast1_params") != params:
-        st.warning("Parameters changed since the last run — click **Run "
-                   "simulation** to update the results below.")
-
-    t_arr, X, Y, s_arr, chord, deflection, deflection_vec, rod_tip = \
-        st.session_state["cast1_results"]
-    # rod length of the run being shown (the selection may have changed)
-    run_rod_length = st.session_state.get("cast1_rod_length",
-                                          CAST1_ROD_LENGTH)
-
-    st.write("### Simulated rod & line — upright camera view")
-    if show_rigid_rod:
-        butt_angle = load_stroke("cast1").angle(t_arr)
-        cast_anim = animate_fly_cast(t_arr, X, Y, rod_tip_index=rod_tip,
-                                     rigid_rod_angle=butt_angle,
-                                     rigid_rod_length=run_rod_length)
-    else:
-        cast_anim = animate_fly_cast(t_arr, X, Y, rod_tip_index=rod_tip)
-    # Streamlit's fullscreen ("expand") view re-mounts the chart from cached
-    # figure state and loses Plotly's named animation frames, so Play/slider
-    # stop working there.  Hide the fullscreen button for this animated chart
-    # (other, static charts keep theirs) and keep the inline view large.
-    st.markdown(
-        "<style>.st-key-cast1_animation "
-        "[data-testid='stElementToolbar']{display:none;}</style>",
-        unsafe_allow_html=True)
-    with st.container(key="cast1_animation"):
-        st.plotly_chart(cast_anim, width='stretch')
-    if show_rigid_rod:
-        st.caption(
-            "Dashed line = the imaginary **rigid (undeflected) rod**: a "
-            "straight rod from the handle along the rod-butt tangent. The gap "
-            "between the real rod tip and this dashed rod's tip is what the "
-            "tip-deflection plot below measures."
-        )
-
-    st.write("### Rod tip deflection")
-    st.plotly_chart(plot_tip_deflection(t_arr, deflection), width='stretch')
-    st.caption(
-        "Tip deflection = signed perpendicular distance from the rod tip to "
-        "the undeflected (straight) rod — the tangent line through the handle. "
-        "Positive = tip on the counter-clockwise side of the butt-tangent "
-        "direction; 0 = straight rod. Simulated-only (no measured curve); "
-        "event markers (MAV/MCL/RSP/MCF) marked."
-    )
-
-    st.write("### Rod, line & rigid-lever speed")
-    butt_angle_speed = load_stroke("cast1").angle(t_arr)
-    rod_tip_speed = node_speed(t_arr, X, Y, rod_tip)
-    line_idx = node_index_from_tip(s_arr, line_speed_dist,
-                                   start=rod_tip, stop=X.shape[1])
-    line_speed = node_speed(t_arr, X, Y, line_idx)
-    lever_speed = rigid_lever_speed(t_arr, X, Y, butt_angle_speed,
-                                    run_rod_length)
-    st.plotly_chart(
-        plot_cast_speeds(t_arr, rod_tip_speed, line_speed, lever_speed,
-                         line_distance=line_speed_dist),
-        width='stretch')
-    st.caption(
-        "Speeds differentiate the simulated node positions over time. "
-        "**Rod tip** = the real (deflected) rod tip; **rigid lever** = the tip "
-        "of the imaginary straight (undeflected) rod swung about the handle, "
-        "i.e. the tip speed with zero rod flex — the gap to the rod-tip curve "
-        "is the speed the rod's bend-and-unbend adds. **Line** = a line node "
-        f"{line_speed_dist:.1f} m back from the line tip (set in the sidebar). "
-        "The ✕ markers are the exact published rod-tip speeds (Table 1); event "
-        "markers (MAV/MCL/RSP/MCF) are shown."
-    )
-
-    if show_snapshots:
-        st.write("### Rod & line shape through the stroke")
-        st.plotly_chart(
-            plot_cast_snapshots(t_arr, X, Y, rod_tip_index=rod_tip),
-            width='stretch')
-
-    st.write("### Chord length: simulated vs. measured")
-    st.plotly_chart(plot_chord_comparison(t_arr, chord), width='stretch')
-    st.caption(
-        "Chord = straight-line distance from the rod tip to a base point "
-        "~30 cm up the rod blank. Measured curve and event markers "
-        "(MAV/MCL/RSP/MCF) are from "
-        "*The Rod & The Cast* (Table 1 / Figures 1–2). Source data under "
-        "`data/sexyloops.com/`; video frames under `assets/cast1/`."
-    )
+    cast_page(show_intro)
 
 
 elif topic[1] == 3:
@@ -803,4 +532,6 @@ elif topic[1] == 3:
             f"balance point {rsg.x_bcm:.3f} m from the butt.")
 
 elif topic[1] == 4:
+    from video_pages import video_tracking_page
+
     video_tracking_page()

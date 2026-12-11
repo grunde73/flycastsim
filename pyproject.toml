@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flycastsim"
-version = "0.0.3"
+version = "0.0.4"
 description = "Python package with functions for simulations of fly-casting"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -94,12 +94,3 @@ extend-select = ["S"]
 "tests/**" = ["E402", "E741", "S101", "S603", "S607"]
 "examples/**" = ["S101"]
 
-[tool.importlinter]
-root_package = "flycastsim"
-include_external_packages = true
-
-[[tool.importlinter.contracts]]
-name = "The FEM core is plotting-free"
-type = "forbidden"
-source_modules = ["flycastsim.fem"]
-forbidden_modules = ["plotly", "matplotlib", "flycastsim.fem_helpers"]

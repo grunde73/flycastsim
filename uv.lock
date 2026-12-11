@@ -429,7 +429,7 @@ wheels = [
 
 [[package]]
 name = "flycastsim"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "." }
 default-groups = ["app", "dev"]
 dependencies = [

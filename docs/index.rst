@@ -16,8 +16,6 @@ scripts/programs for simulating flycasts.
    :caption: Contents:
 
    brick_spring
-   fem
-   stroke_extraction
    rod
    rod_profile
    planned
@@ -28,9 +26,6 @@ scripts/programs for simulating flycasts.
 
 Introduction
 ----------------------
-.. image:: ./fig/m1_stroke_overlay_dt002_enh.png 
-
-
 This is the start of an open and free fly casting simulator.
 
 The simulator is both a
@@ -46,33 +41,16 @@ ad-hock fashion when I have the time and inspiration.
 At the moment the simulator contains:
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 #. A simple 1-D *brick-spring-car* casting model
-#. A continuum (finite-element) engine (:mod:`flycastsim.fem`) for a coupled
-   rod + fly line + leader beam-line with bending, tension and gravity, with
-   optional Reynolds-number air drag and Kelvin-Voigt material damping,
-   validated against six exact verification cases and exposed as an
-   interactive *sample fly cast* demo (hidden in the app by default, see
-   :doc:`dev`)
-#. A **Cast #1** mode that reproduces a real recorded cast from Løvoll &
-   Borger's *The Rod & The Cast*: the rod is driven by a rod-butt angle sweep
-   fitted to the footage (with a forward hand haul), the full ~12.7 m line +
-   leader is modelled, and the simulated rod chord length and tip deflection are
-   compared against the measured high-speed video — with an optional imaginary
-   rigid-rod overlay in the animation.  The rod can be the tabulated T&T
-   Paradigm profile or one of the measured (fitted) rods
 #. **Rod parameters** (:mod:`flycastsim.rod`): a rod's *swingweight*
    (butt-axis moment of inertia, :doc:`rod`, with the paper's worked examples
    and two measured rods as presets) and its **stiffness and mass
    profiles** EI(s) and μ(s), fitted to filmed static bend tests, a tip-mass
    frequency test and the CCS point (:doc:`rod_profile`).  Three measured rods
-   ship with the package as FEM components, and the app can fit your own rod
-   from uploaded data
+   ship with the package, and the app can fit your own rod from uploaded data
 
 
-The following is planned but not implemented:
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-#. A full quantitative cast model (Cast #1's butt motion is still fitted by
-   eye, to the tabulated rod)
-#. A fly subdomain at the line tip, so the line can unroll into a crisp loop
+A cast simulation (line and leader, casting stroke and a continuum model of
+rod and line) is in development and will be published when it is finished.
 
 See :doc:`planned` for the full, evolving backlog.
 
@@ -113,9 +91,7 @@ environments that use plain ``pip``, such as Streamlit Community Cloud:
 
 Examples of using the ``flycastsim`` package are found in the Jupyter
 notebooks in ``examples/notebooks/``: one per workflow step (simple 1-D model,
-rod characteristics, line and leader, casting parameters, cast simulation) and
-``complete_workflow.ipynb``, which runs the rod, line, stroke and simulation
-steps in sequence.  ``examples/rod_profile_fit.py`` fits a measured rod end to
+rod characteristics).  ``examples/rod_profile_fit.py`` fits a measured rod end to
 end (see :doc:`rod_profile`).
 
 

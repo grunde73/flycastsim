@@ -288,20 +288,13 @@ fitted profiles, the swingweight and the fitted bend shapes:
 
 .. code-block:: python
 
-    from flycastsim.fem import simulate_cast1
     from flycastsim.rod import load_fitted_rods
 
     rods = {r.id: r for r in load_fitted_rods()}      # PA905, TCR590, XP590
     xp = rods["XP590"]
     print(xp.EI(1.2), xp.swingweight_gm2)
 
-    # Cast #1 with the fitted rod in place of the tabulated one
-    result = simulate_cast1(rod=xp.component, rod_diameter="cast1")
-
-The fits do not measure the rod diameter (only needed for air drag): Cast #1
-fills it with ``rod_diameter="cast1"`` (the tabulated rod's taper stretched
-to the rod's length) or ``(d_butt, d_tip)`` for a linear taper.
-:math:`EI` behind the clamp (the handle, ``s < 0.25`` m) is held constant
+The fits do not measure the rod diameter.  :math:`EI` behind the clamp (the handle, ``s < 0.25`` m) is held constant
 and :math:`EI` within ~0.3 m of the tip is poorly constrained by the data;
 the value right at the clamp also trades off against the fitted mount
 compliance (it varied by ~10–15 % between fits with different frame

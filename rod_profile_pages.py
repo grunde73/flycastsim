@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -53,14 +54,20 @@ def cast_page_enabled() -> bool:
     """Whether the *Sample fly cast* section is offered.
 
     Off unless ``FLYCASTSIM_SHOW_CAST`` is ``1``, ``true``, ``yes`` or ``on``
-    (any letter case).  Read on every call so a rerun picks up a change.
+    (any letter case), and the page module ``cast_pages`` is present.  Read
+    on every call so a rerun picks up a change.
     """
-    return _switch_on(CAST_SWITCH)
+    return _switch_on(CAST_SWITCH) and _page_present("cast_pages")
 
 
 def video_page_enabled() -> bool:
     """Whether the *Stroke from video* section is offered (``FLYCASTSIM_SHOW_VIDEO``)."""
-    return _switch_on(VIDEO_SWITCH)
+    return _switch_on(VIDEO_SWITCH) and _page_present("video_pages")
+
+
+def _page_present(module: str) -> bool:
+    """Whether the page module is there (private pages are not published)."""
+    return importlib.util.find_spec(module) is not None
 
 
 @st.cache_resource

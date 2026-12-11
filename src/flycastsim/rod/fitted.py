@@ -2,9 +2,9 @@
 
 A fitted rod is a folder holding
 
-* ``rod.json`` + ``rod.csv`` -- an FEM component
-  (:func:`flycastsim.fem.components.load_component`) with the fitted
-  ``EI(s)`` and ``mu(s)`` from butt to tip, and
+* ``rod.json`` + ``rod.csv`` -- the fitted ``EI(s)`` and ``mu(s)`` from
+  butt to tip, in the tackle component format (read here without the FEM
+  engine), and
 * ``fit_summary.json`` -- the fitted parameters and the data they were fitted
   to (:meth:`flycastsim.rod.profile_fit.ProfileFitResult.summary`).
 
@@ -18,6 +18,7 @@ bundled rods and rods fitted at run time are handled alike.
 
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import dataclass, field
 from importlib import resources
@@ -25,7 +26,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ..fem.components import Component, load_component
 from .elastica import GRAVITY, solve_cantilever_fd
 from .profile_fit import ImageTransform, MonotoneLogEI, SectionMassModel
 
@@ -35,40 +35,40 @@ _FITTED_RODS = ("data", "components", "fitted_rods")
 
 @dataclass
 class FittedRod:
-    """A fitted rod: FEM component plus fit summary.
+    """A fitted rod: profile table plus fit summary.
 
     Attributes:
         id: Short identifier (folder name, e.g. ``"XP590"``).
         label: Human-readable name.
         folder: Folder holding ``rod.json``, ``rod.csv`` and
             ``fit_summary.json``.
-        component: The rod as an FEM component (``d`` may be all zero: the
-            fit does not measure the diameter).
+        table: The ``rod.csv`` profile: arrays ``s`` [m], ``EI`` [N m^2] and
+            ``m`` [kg/m] from butt to tip, and ``length`` [m].
         summary: Contents of ``fit_summary.json`` (empty if missing).
     """
 
     id: str
     label: str
     folder: Path
-    component: Component
+    table: dict
     summary: dict = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_folder(cls, folder: str | Path) -> FittedRod:
         """Load a fitted-rod folder."""
         folder = Path(folder)
-        component = load_component(folder / "rod.json")
+        meta, table = _read_profile(folder / "rod.json")
         summary_path = folder / "fit_summary.json"
         summary = (json.loads(summary_path.read_text())
                    if summary_path.exists() else {})
         return cls(id=summary.get("rod", folder.name),
-                   label=summary.get("label", component.name),
-                   folder=folder, component=component, summary=summary)
+                   label=summary.get("label", meta.get("name", folder.name)),
+                   folder=folder, table=table, summary=summary)
 
     # -- profiles -------------------------------------------------------------
     @property
     def length(self) -> float:
-        return self.component.length
+        return self.table["length"]
 
     @property
     def s_clamp(self) -> float:
@@ -76,7 +76,7 @@ class FittedRod:
 
     def __post_init__(self):
         # Exact fitted profiles from the summary's parameters when present;
-        # otherwise interpolate the component table (log-linear for EI).
+        # otherwise interpolate the profile table (log-linear for EI).
         sm = self.summary
         self._EI = self._mu = None
         if "ei_spline_params" in sm and "ei_model" in sm:
@@ -98,14 +98,13 @@ class FittedRod:
         """Bending stiffness [N m^2] at ``s`` from the butt."""
         if self._EI is not None:
             return self._EI(s)
-        return np.exp(np.interp(s, self.component.s,
-                                np.log(self.component.EI)))
+        return np.exp(np.interp(s, self.table["s"], np.log(self.table["EI"])))
 
     def mu(self, s):
         """Mass per unit length [kg/m] at ``s`` from the butt."""
         if self._mu is not None:
             return self._mu(np.asarray(s, dtype=float))
-        return np.interp(s, self.component.s, self.component.m)
+        return np.interp(s, self.table["s"], self.table["m"])
 
     @property
     def swingweight_gm2(self) -> float:
@@ -178,3 +177,24 @@ def load_fitted_rods() -> list[FittedRod]:
     base = fitted_rods_folder()
     return [FittedRod.from_folder(p) for p in sorted(base.iterdir())
             if (p / "rod.json").exists()]
+
+
+def _read_profile(json_path: Path) -> tuple[dict, dict]:
+    """Metadata and ``{s, EI, m, length}`` of a rod component file pair.
+
+    Reads only absolute-mass rod files, as written by
+    :meth:`~flycastsim.rod.profile_fit.ProfileFitResult.write_component`.
+    """
+    meta = json.loads(json_path.read_text())
+    if meta.get("mass_mode", "absolute") != "absolute":
+        raise ValueError(f"{json_path}: a fitted rod needs mass_mode 'absolute'")
+    csv_path = json_path.parent / meta["profile_csv"]
+    with open(csv_path, newline="") as fh:
+        rows = [r for r in csv.reader(fh) if r and not r[0].lstrip().startswith("#")]
+    header = [h.strip() for h in rows[0]]
+    data = np.array(rows[1:], dtype=float)
+    cols = {name: data[:, j] for j, name in enumerate(header)}
+    names = meta["columns"]
+    table = {key: cols[names[key]] for key in ("s", "EI", "m")}
+    table["length"] = float(meta["length_m"])
+    return meta, table

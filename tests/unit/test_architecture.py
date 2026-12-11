@@ -1,13 +1,17 @@
 """Tests for the project constraints in ``openspec/specs/architecture``."""
 import ast
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_FILES = ["streamlit_app.py", "rod_profile_pages.py", "video_pages.py"]
+#: The FEM part is held back from the public copy, with its app pages.
+PRIVATE = (ROOT / "src" / "flycastsim" / "fem").is_dir()
+APP_FILES = ["streamlit_app.py", "rod_profile_pages.py"] + (
+    ["cast_pages.py", "video_pages.py"] if PRIVATE else [])
 
 
 def _flycastsim_imports(path):
@@ -58,3 +62,12 @@ def test_wheel_states_licences(wheel):
     assert "License-Expression: AGPL-3.0-or-later AND CC-BY-SA-4.0" in meta
     assert any("GNU AFFERO GENERAL PUBLIC LICENSE" in t for t in texts)
     assert any("Attribution-ShareAlike 4.0 International" in t for t in texts)
+
+
+def test_import_does_not_load_engine():
+    code = ("import sys, flycastsim, flycastsim.rod\n"
+            "flycastsim.rod.load_fitted_rods()\n"
+            "bad = [m for m in ('flycastsim.fem', 'flycastsim.fem_helpers',"
+            " 'flycastsim.video') if m in sys.modules]\n"
+            "assert not bad, bad\n")
+    subprocess.run([sys.executable, "-c", code], check=True)

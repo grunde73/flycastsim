@@ -9,6 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK_DIR = ROOT / "examples" / "notebooks"
 NOTEBOOKS = sorted(NOTEBOOK_DIR.glob("*.ipynb"))
+#: The FEM part is held back from the public copy; its notebooks go with it.
+PRIVATE = (ROOT / "src" / "flycastsim" / "fem").is_dir()
 #: Workflow step number -> notebook stem.
 STEP_NOTEBOOKS = {
     1: "01_simple_1d_model",
@@ -46,10 +48,13 @@ def test_step_notebooks_exist():
     assert NOTEBOOKS, "no notebooks found"
     for step, stem in STEP_NOTEBOOKS.items():
         path = NOTEBOOK_DIR / f"{stem}.ipynb"
+        if step > 2 and not PRIVATE:
+            continue                    # FEM steps are not in the public copy
         assert path.is_file(), path
         assert _headings(path)[0].startswith(f"Step {step}:"), path
 
 
+@pytest.mark.skipif(not PRIVATE, reason="FEM part not in the public copy")
 def test_complete_workflow_covers_steps():
     """The complete workflow has a section for each of steps 2 to 5."""
     headings = _headings(NOTEBOOK_DIR / "complete_workflow.ipynb")
