@@ -23,7 +23,7 @@ When the switch is on but OpenCV is not installed, the section SHALL show a mess
 - **THEN** the section shows the install message and no tracking controls (relies on review: the environment lacks OpenCV only in a manual check)
 
 ### Requirement: Points by clicking
-The page SHALL show frames of a video file or an image folder chosen by a local path, typed or picked in the system file dialog (an image folder needs the frame rate entered on the page), let the user step through frames, and place named points by clicking the frame. A point SHALL be placed on the frame where it first appears; a re-click on a later frame SHALL restart that point from that frame. The page SHALL offer `butt` and `rod` as the default names and let the user add more.
+The page SHALL show frames of a video file or an image folder chosen by a local path, typed or picked in the system file dialog (an image folder needs the frame rate entered on the page), let the user step through frames, and place named points by clicking the frame. A point MAY be placed on any frame; a re-click on another frame SHALL add a placement (see `video-point-tracking`). The page SHALL offer `butt` and `rod` as the default names and let the user add more.
 
 #### Scenario: Points set on frame zero
 - **WHEN** the user clicks the `butt` and `rod` points on the first frame
@@ -76,8 +76,19 @@ Saving SHALL write `tracks.json` and `tracks.csv` to a folder the user names, us
 - **THEN** the files equal those from `flycastsim.video.write_tracks` for the same tracks (relies on review)
 
 ### Requirement: Scale and RSP on the page
-The page SHALL take the scale as metres per pixel typed by the user, or as a known length from two clicks, and SHALL take an optional RSP frame, defaulting to the first frame.
+The page SHALL take the scale as metres per pixel typed by the user, or as a known length from two clicks, and SHALL take an optional RSP frame, defaulting to the first frame. The casting direction SHALL default to `auto` (found from the RSP), with `right` and `left` as choices.
 
 #### Scenario: Scale typed
 - **WHEN** the user types a scale and an RSP frame
 - **THEN** the saved folder holds those values (relies on review)
+
+#### Scenario: Direction left to auto
+- **WHEN** the user saves without choosing a casting direction
+- **THEN** the saved folder holds `casting_direction` `auto` (relies on review)
+
+### Requirement: Suspect points shown
+The page SHALL show suspect points (where tracks from two placements disagree) in their own colour, SHALL list the number of suspect frames per point, and playback with stop on failure SHALL stop at a suspect point as it does at a lost one.
+
+#### Scenario: Playback stops at a suspect point
+- **WHEN** playback with stop on failure reaches a frame where a point is suspect
+- **THEN** playback stops on that frame (relies on review in the browser)

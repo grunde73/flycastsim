@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 from streamlit_image_coordinates import streamlit_image_coordinates
 
 from flycastsim.video import (
+    ClipFrames,
     background_median,
     colour_frame,
     crop_around,
@@ -24,7 +25,6 @@ from flycastsim.video import (
     enhance,
     enhanced_bgr,
     grey_frame,
-    grey_frames,
     scale_from_clicks,
     track_named,
     video_info,
@@ -145,8 +145,8 @@ def _viewer(ctx: dict) -> None:
         nxt = min(st.session_state.get("vid_frame", 0) + 1, n_frames - 1)
         st.session_state["vid_frame"] = nxt
         result = state["result"]
-        lost_here = result is not None and bool(result.lost[nxt].any())
-        if nxt >= n_frames - 1 or (ctx["stop_on_fail"] and lost_here):
+        failed = result is not None and bool((result.lost[nxt] | result.suspect[nxt]).any())
+        if nxt >= n_frames - 1 or (ctx["stop_on_fail"] and failed):
             state["playing"] = False
             st.rerun(scope="app")
     i = st.slider("Frame", 0, n_frames - 1, key="vid_frame")
@@ -220,8 +220,12 @@ def _viewer(ctx: dict) -> None:
     if result is not None:
         lost = ", ".join(f"{name} {int(result.lost[:, k].sum())}"
                          for k, name in enumerate(result.names))
-        st.caption(f"Lost frames: {lost}.  Frame {i}: "
-                   f"{'lost' if result.lost[i].any() else 'ok'}.")
+        suspect = ", ".join(f"{name} {int(result.suspect[:, k].sum())}"
+                            for k, name in enumerate(result.names))
+        here = ("lost" if result.lost[i].any()
+                else "suspect" if result.suspect[i].any() else "ok")
+        st.caption(f"Lost frames: {lost}.  Suspect frames (red): {suspect}.  "
+                   f"Frame {i}: {here}.")
 
 
 def _points_controls(state: dict) -> None:
@@ -240,8 +244,8 @@ def _tracking(state: dict, path: str, fps: float | None, opts: dict) -> None:
             st.warning("Place at least one point first.")
             return
         bg = _background_for(path, fps, opts)
-        frames = (enhance(g, bg, subtract=opts["subtract"], stretch=opts["stretch"],
-                          clahe=opts["clahe"]) for g in grey_frames(path))
+        frames = ClipFrames(path, fps, transform=lambda g: enhance(
+            g, bg, subtract=opts["subtract"], stretch=opts["stretch"], clahe=opts["clahe"]))
         with st.spinner("Tracking..."):
             state["result"] = track_named(frames, starts)
         state["result_opts"] = dict(opts)
@@ -259,7 +263,8 @@ def _save_section(state: dict, path: Path, fps: float, n_frames: int) -> None:
     rod = st.selectbox("Stroke rod point", rod_options, key="vid_rod") if rod_options else None
     rsp = st.number_input("RSP frame (0 = first frame)", min_value=0,
                           max_value=n_frames - 1, value=0, key="vid_rsp")
-    casting = st.selectbox("The cast goes to", ["right", "left"], key="vid_casting")
+    casting = st.selectbox("The cast goes to", ["auto", "right", "left"], key="vid_casting",
+                           help="auto: found from the cast through the RSP frame")
     name = st.text_input("Name", value=path.stem, key="vid_name")
     dest = st.text_input("Folder", value=str(path.parent / f"{path.stem}_tracks"),
                          key="vid_dest")
@@ -283,9 +288,10 @@ def video_tracking_page() -> None:
     """Render the *Stroke from video* section."""
     st.write("""
     # Stroke from video
-    Place named points on the rod in a video of a cast.  A point is placed on
-    the frame where it first shows; clicking it again on a later frame restarts
-    it there.  Enhance the images if the rod is faint, zoom in to place points,
+    Place named points on the rod in a video of a cast.  A point may be placed
+    on any frame and is tracked both ways in time; placing it again on another
+    frame fixes the frames nearer that one.  Red points are suspect: the tracks
+    from two placements disagree there.  Enhance the images if the rod is faint, zoom in to place points,
     play the clip to check the tracks, then save the track folder for the stroke.
     """)
     if not _opencv_available():
@@ -353,7 +359,7 @@ def _controls() -> dict | None:
 
     rate = st.number_input("Playback rate [frames per second]", min_value=1.0,
                            max_value=500.0, value=25.0, key="vid_rate")
-    stop_on_fail = st.checkbox("Stop playback at a lost point", value=True,
+    stop_on_fail = st.checkbox("Stop playback at a lost or suspect point", value=True,
                                key="vid_stop")
     if st.button("Pause" if state["playing"] else "Play"):
         state["playing"] = not state["playing"]

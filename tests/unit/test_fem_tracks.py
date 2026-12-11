@@ -381,6 +381,59 @@ def test_orientation_and_units_give_same_stroke(cast1):
     assert np.allclose(a.hand_y, b.hand_y, atol=1e-9)
 
 
+def test_auto_direction_round_trip(tmp_path, cast1):
+    tr = dataclasses.replace(tracks_from_stroke(cast1), casting_direction="auto")
+    assert load_tracks(save_tracks(tr, tmp_path)).casting_direction == "auto"
+    with pytest.raises(ValueError, match="'auto'"):
+        dataclasses.replace(tr, casting_direction="up")
+
+
+def test_auto_direction_matches_stated(cast1):
+    left = tracks_from_stroke(cast1, casting_direction="left")
+    a = stroke_from_tracks(left, smoothing=False).stroke
+    b = stroke_from_tracks(dataclasses.replace(left, casting_direction="auto"),
+                           smoothing=False).stroke
+    assert np.array_equal(a.angle_deg, b.angle_deg)
+    assert np.array_equal(a.hand_x, b.hand_x) and np.array_equal(a.hand_y, b.hand_y)
+    assert a.meta["source"]["casting_direction"] == "left"
+    assert b.meta["source"]["casting_direction"] == "left"
+
+
+def _two_casts(cast1):
+    """A cast to the right, then the same played backwards: a cast to the left."""
+    one = tracks_from_stroke(cast1, pause_s=0.05)
+    n = one.t.size
+    step = one.t[1] - one.t[0]
+    t = np.concatenate([one.t, one.t[-1] + step * np.arange(1, n + 1)])
+    two = dataclasses.replace(
+        one, t=t, butt=np.vstack([one.butt, one.butt[::-1]]),
+        rod=np.vstack([one.rod, one.rod[::-1]]), casting_direction="auto")
+    mirror_rsp = t[-1] - one.rsp_t        # RSP of the reversed cast
+    return two, mirror_rsp
+
+
+def test_auto_direction_follows_rsp(cast1):
+    two, mirror_rsp = _two_casts(cast1)
+    first = stroke_from_tracks(two, smoothing=False).stroke
+    second = stroke_from_tracks(dataclasses.replace(two, rsp_t=mirror_rsp),
+                                smoothing=False).stroke
+    assert first.meta["source"]["casting_direction"] == "right"
+    assert second.meta["source"]["casting_direction"] == "left"
+
+
+def test_auto_direction_rejects_rsp_at_stop(cast1):
+    two, _ = _two_casts(cast1)
+    n = two.t.size // 2
+    stop = two.t[n - 1]                   # rod held still between the casts
+    with pytest.raises(ValueError, match="RSP"):
+        stroke_from_tracks(dataclasses.replace(two, rsp_t=stop), smoothing=False)
+
+
+def test_synthetic_tracks_reject_auto(cast1):
+    with pytest.raises(ValueError, match="'right' or 'left'"):
+        tracks_from_stroke(cast1, casting_direction="auto")
+
+
 def test_extra_points_kept_and_ignored(tmp_path, cast1):
     spec = SPEC | {"columns": SPEC["columns"] | {"tip_x": "tx",
                                                  "tip_y": "ty"}}

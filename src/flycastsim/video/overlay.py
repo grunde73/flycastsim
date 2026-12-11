@@ -10,6 +10,7 @@ POINT_COLOURS = [(0, 255, 0), (255, 128, 0), (255, 0, 255), (0, 128, 255),
                  (128, 255, 128), (255, 255, 0)]
 KEY_COLOUR = (0, 255, 255)
 LOST_COLOUR = (0, 0, 255)
+SUSPECT_COLOUR = (0, 0, 255)  # red dot: runs from two placements disagree
 
 
 def draw_tracks(frame: np.ndarray, result: TrackedPoints | None, index: int,
@@ -18,7 +19,8 @@ def draw_tracks(frame: np.ndarray, result: TrackedPoints | None, index: int,
 
     ``keys[index]`` is an ``(m, 2)`` array of points placed on this frame; they
     are drawn as yellow rings.  Tracked points are filled dots in their colour,
-    named after their point; a lost point is marked "lost".  ``result`` may be
+    named after their point; a suspect point is red with a "?"; a lost point
+    is marked "lost".  ``result`` may be
     ``None`` before tracking.
     """
     cv2 = _cv2()
@@ -34,8 +36,11 @@ def draw_tracks(frame: np.ndarray, result: TrackedPoints | None, index: int,
                             cv2.FONT_HERSHEY_SIMPLEX, 0.7, LOST_COLOUR, 2)
             elif np.isfinite(result.points[index, k]).all():
                 x, y = result.points[index, k]
+                label = name
+                if result.suspect[index, k]:
+                    colour, label = SUSPECT_COLOUR, f"{name}?"
                 cv2.circle(canvas, (int(x), int(y)), 4, colour, -1)
-                cv2.putText(canvas, name, (int(x) + 8, int(y) - 6),
+                cv2.putText(canvas, label, (int(x) + 8, int(y) - 6),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1)
     return canvas
 

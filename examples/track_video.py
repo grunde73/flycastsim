@@ -1,7 +1,7 @@
 """Track the two rod points in a video of a cast and write a track folder.
 
-Needs the ``video`` extra.  Opens a window: set the two points on frame 0 (``k``),
-step with ``n``/``p``, re-click lost points on a later frame (``k``), ``t`` to
+Needs the ``video`` extra.  Opens a window: set the two points on any frame
+(``k``), step with ``n``/``p``, re-click lost points on another frame (``k``), ``t`` to
 track and check, ``q`` to write the folder.  The result feeds
 ``stroke_from_tracks.py``.
 
@@ -36,8 +36,9 @@ def main(argv: list[str] | None = None) -> int:
                        help="known length [m]; click its two ends on frame 0")
     parser.add_argument("--rsp-frame", type=int, default=None,
                         help="frame at RSP (default: the first frame)")
-    parser.add_argument("--casting-direction", choices=["right", "left"],
-                        default="right", help="where the cast goes in the image")
+    parser.add_argument("--casting-direction", choices=["auto", "right", "left"],
+                        default="auto",
+                        help="where the cast goes in the image (auto: from the cast at RSP)")
     parser.add_argument("--name", default=None,
                         help="name stored in the track file (default: video name)")
     args = parser.parse_args(argv)

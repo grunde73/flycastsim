@@ -44,7 +44,10 @@ Conventions
   between the pixel points ``from_px`` and ``to_px``.  ``y_axis`` says whether
   the table's ``y`` grows ``"down"`` (default for pixels) or ``"up"`` (default
   for metres), and ``casting_direction`` whether the cast goes to the
-  ``"right"`` (default) or ``"left"`` in the table's ``x``.
+  ``"right"`` (default) or ``"left"`` in the table's ``x``.  With ``"auto"``
+  the cast through RSP sets the direction: the rod turning toward ``+x`` of
+  the table there means ``"right"``.  This suits a clip of several casts
+  (false casting), where the casts go both ways.
 * **Missing points.**  A row with an empty ``butt`` or ``rod`` value is
   skipped, so frames where a point is hidden can be left blank.
 
@@ -109,6 +112,15 @@ MOVING_END_FRACTION = 0.20
 #: taken for that check.
 MOVING_END_WINDOW = 0.05
 
+#: Half-width [s] of the window around RSP over which the rod's turn rate is
+#: fitted for ``casting_direction="auto"``.
+# shortcut: fixed, set on synthetic tracks; tune on real footage (m1)
+AUTO_WINDOW_S = 0.010
+
+#: With ``"auto"``, the turn rate at RSP must be at least this fraction of the
+#: peak turn rate over the track, else the direction is not clear.
+AUTO_MIN_FRACTION = 0.10
+
 #: Default time step [s] of an extracted stroke table (that of the bundled
 #: Cast #1 stroke).
 DEFAULT_STROKE_STEP_S = 0.0025
@@ -160,7 +172,9 @@ class StrokeTracks:
     m_per_unit: float | None = None
     #: ``"down"`` or ``"up"``; ``None`` picks down for pixels, up for metres.
     y_axis: str | None = None
-    #: ``"right"`` or ``"left"``: where the cast goes in the table's ``x``.
+    #: ``"right"`` or ``"left"``: where the cast goes in the table's ``x``;
+    #: ``"auto"``: the way the cast through RSP goes (see
+    #: :func:`stroke_from_tracks`).
     casting_direction: str = "right"
     #: Distance [m] from the rod butt end to the ``butt`` point.
     butt_offset_m: float = 0.0
@@ -213,9 +227,9 @@ class StrokeTracks:
             y_axis = "down" if self.units == "px" else "up"
         if y_axis not in ("down", "up"):
             raise ValueError(f"y_axis must be 'down' or 'up', got {y_axis!r}")
-        if self.casting_direction not in ("right", "left"):
-            raise ValueError(f"casting_direction must be 'right' or 'left', "
-                             f"got {self.casting_direction!r}")
+        if self.casting_direction not in ("right", "left", "auto"):
+            raise ValueError(f"casting_direction must be 'right', 'left' or "
+                             f"'auto', got {self.casting_direction!r}")
         if not (math.isfinite(self.butt_offset_m)
                 and self.butt_offset_m >= 0.0):
             raise ValueError("butt_offset_m must be zero or positive")
@@ -629,7 +643,10 @@ def stroke_from_tracks(tracks: StrokeTracks | str | Path, *,
         raise ValueError(f"dt must be positive, got {dt!r}")
 
     # 1. Stroke frame: metres, casting direction +x, +y up.
-    flip = np.array([1.0 if tracks.casting_direction == "right" else -1.0,
+    direction = tracks.casting_direction
+    if direction == "auto":
+        direction = _direction_at_rsp(tracks)
+    flip = np.array([1.0 if direction == "right" else -1.0,
                      -1.0 if tracks.y_axis == "down" else 1.0])
     scale = tracks.m_per_unit
     butt = tracks.butt * flip * scale
@@ -707,7 +724,8 @@ def stroke_from_tracks(tracks: StrokeTracks | str | Path, *,
                            else noise),
         "tracking_noise_units": tracks.units,
         "rms_angle_deg": rms_angle, "rms_hand_m": rms_hand,
-        "m_per_unit": scale, "butt_offset_m": tracks.butt_offset_m}
+        "m_per_unit": scale, "butt_offset_m": tracks.butt_offset_m,
+        "casting_direction": direction}
     if tracks.fps is not None:
         source["capture_fps"] = tracks.fps
     if "source" in tracks.meta:
@@ -721,6 +739,37 @@ def stroke_from_tracks(tracks: StrokeTracks | str | Path, *,
         stroke=stroke, t=_frozen(t), angle_deg=_frozen(np.rad2deg(angle)),
         hand_x=_frozen(raw_x), hand_y=_frozen(raw_y),
         rms_angle_deg=rms_angle, rms_hand_m=rms_hand)
+
+
+def _turn_rate(t: np.ndarray, angle: np.ndarray, centre: float) -> float:
+    """Least-squares slope of ``angle`` over ``t`` within AUTO_WINDOW_S of ``centre``."""
+    near = np.abs(t - centre) <= AUTO_WINDOW_S
+    if near.sum() < 3:
+        return math.nan
+    dt = t[near] - t[near].mean()
+    return float(np.sum(dt * (angle[near] - angle[near].mean())) / np.sum(dt * dt))
+
+
+def _direction_at_rsp(tracks: StrokeTracks) -> str:
+    """``"right"`` or ``"left"``: the way the rod turns at RSP (``"auto"``).
+
+    With the table's ``x`` and ``y`` up, a cast to the right swings the rod
+    from back-up to forward-up, so its angle falls; a cast to the left makes
+    it rise.
+    """
+    d = (tracks.rod - tracks.butt) * np.array(
+        [1.0, -1.0 if tracks.y_axis == "down" else 1.0])
+    angle = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+    rate = _turn_rate(tracks.t, angle, tracks.rsp_t)
+    rates = np.array([_turn_rate(tracks.t, angle, ti) for ti in tracks.t])
+    peak = np.nanmax(np.abs(rates)) if np.isfinite(rates).any() else 0.0
+    if not (np.isfinite(rate) and rate != 0.0
+            and abs(rate) >= AUTO_MIN_FRACTION * peak):
+        raise ValueError(
+            f"casting_direction 'auto': the rod barely turns at RSP "
+            f"(t = {tracks.rsp_t:g} s), so the direction is not clear; set "
+            f"RSP inside a cast, or give 'right' or 'left'")
+    return "right" if rate < 0.0 else "left"
 
 
 def _warn_about_track(tracks, t, f_angle, f_x, f_y, table_t) -> None:
@@ -808,6 +857,9 @@ def tracks_from_stroke(stroke: Stroke | str | Path, *, fps: float = 240.0,
         when it is positive.
     """
     stroke = load_stroke(stroke)
+    if casting_direction not in ("right", "left"):
+        raise ValueError(f"casting_direction must be 'right' or 'left', "
+                         f"got {casting_direction!r}")
     if not (math.isfinite(fps) and fps > 0.0):
         raise ValueError(f"fps must be positive, got {fps!r}")
     if not (math.isfinite(rod_point_m) and rod_point_m > 0.0):

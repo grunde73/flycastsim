@@ -26,7 +26,7 @@ The `butt` point SHALL be a point on the rod at or near the rod butt, and the `r
 - **THEN** the tracks hold the `tip` positions, and the stroke equals the one from the same tracks without `tip` (`test_fem_tracks.py::test_extra_points_kept_and_ignored`)
 
 ### Requirement: Track calibration and orientation
-Tracks in `px` SHALL give a `scale`, either as `m_per_px` or as a known length `length_m` between two stated pixel points. Tracks in `m` SHALL need no scale. `y_axis` SHALL say whether the table's `y` grows `down` or `up`, defaulting to `down` for `px` and `up` for `m`. `casting_direction` SHALL say whether the cast goes to the `right` or `left` in the table's `x`, defaulting to `right`.
+Tracks in `px` SHALL give a `scale`, either as `m_per_px` or as a known length `length_m` between two stated pixel points. Tracks in `m` SHALL need no scale. `y_axis` SHALL say whether the table's `y` grows `down` or `up`, defaulting to `down` for `px` and `up` for `m`. `casting_direction` SHALL say whether the cast goes to the `right` or `left` in the table's `x`, or `auto` to find it from the RSP, defaulting to `right`.
 
 #### Scenario: Scale from a known length
 - **WHEN** tracks in pixels give a known length between two pixel points
@@ -180,3 +180,21 @@ For tracks made from the bundled Cast #1 stroke at 240 frames per second and 3 m
 #### Scenario: Tracks with one pixel of noise
 - **WHEN** the noisy tracks are converted with the noise stated, for each of several seeds
 - **THEN** the RMS errors are within the stated limits (`test_fem_tracks.py::test_recovers_cast1_with_noise`)
+
+### Requirement: Casting direction found from the RSP
+With `casting_direction` set to `auto`, the conversion SHALL take the cast through the RSP as the casting direction: the direction is `right` when the rod turns toward `+x` of the table at the RSP, and `left` when it turns toward `-x`. The stroke's source metadata SHALL record the direction used.
+
+#### Scenario: Auto matches the stated direction
+- **WHEN** a cast to the left is given once with `casting_direction` `left` and once with `auto`
+- **THEN** both give the same stroke, and the metadata of the `auto` stroke records `left` (`test_fem_tracks.py::test_auto_direction_matches_stated`)
+
+#### Scenario: Several casts, RSP picks the cast
+- **WHEN** tracks hold a cast to the right followed by a cast to the left, converted with `auto` once with the RSP in the first cast and once in the second
+- **THEN** the first stroke records `right` and the second `left` (`test_fem_tracks.py::test_auto_direction_follows_rsp`)
+
+### Requirement: Auto direction needs a turning rod at the RSP
+With `casting_direction` `auto`, the conversion SHALL fail with a `ValueError` that names the RSP when the rod at the RSP turns at less than one tenth of its peak turn rate over the track.
+
+#### Scenario: RSP at a stop
+- **WHEN** tracks are converted with `auto` and the RSP at the instant the rod stops between two casts
+- **THEN** the conversion fails with a `ValueError` naming the RSP (`test_fem_tracks.py::test_auto_direction_rejects_rsp_at_stop`)

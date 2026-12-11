@@ -17,7 +17,7 @@
 
 ## 3. Interactive UI
 
-- [ ] 3.1 Create `video/ui.py`: highgui window, two clicks on frame 0 to place the points, a key to step frames, a key to re-click either point on the current frame, a key to finish and write the folder. Keep window logic in one class; the core in 2.1 takes no UI input. Verify: manual run on the first real clip (no unit test, see spec).
+- [x] 3.1 Create `video/ui.py`: highgui window, two clicks on frame 0 to place the points, a key to step frames, a key to re-click either point on the current frame, a key to finish and write the folder. Keep window logic in one class; the core in 2.1 takes no UI input. Verify: manual run on the first real clip (no unit test, see spec).
 - [x] 3.2 Re-click restarts tracking from the clicked frame; rows before it are unchanged. Verify: unit test on the tracker core, `test_video_tracker.py::test_reclick_restarts_from_frame`.
 
 ## 4. Example and docs
@@ -41,7 +41,17 @@
 - [x] 6.5 `write_tracks` takes the names of the stroke `butt` and `rod` and writes the others as extra columns. Verify: `test_extra_point_written`.
 - [x] 6.6 Add `crop_around(frame, centre, half)` returning the crop and its origin, clamped at the frame edge. Verify: `test_crop_maps_to_frame`.
 - [x] 6.7 Window tool: stays two-point and unenhanced; the page is the GUI for these features. Verify: `examples/track_video.py` still runs; the window itself is not changed here.
-- [ ] 6.8 Page features: see `add-video-tracking-page` section 4.
+- [x] 6.8 Page features: see `add-video-tracking-page` section 4.
+
+## 7. Both directions of time
+
+- [x] 7.1 Backward run: read the clip in blocks of `BLOCK_FRAMES`, step each block in reverse with `_step`, carry the point across blocks. Verify: `test_video_tracker.py::test_backward_blocks_match_in_memory` (block size 7 on a 30-frame clip).
+- [x] 7.2 `track_named`: forward and backward run from each placement, stop at loss or at the next placement; nearer placement wins per frame. `TrackedPoints` gains `suspect (N, K)`. Verify: `test_tracks_both_ways`, `test_nearer_placement_wins`.
+- [x] 7.3 `DISAGREE_PX` (default 3 px): mark suspect where both runs reach a frame and differ by more. Verify: `test_disagreement_marks_suspect`.
+- [x] 7.4 Update `test_point_starts_later` (dot shows from frame 12, placed on frame 20) and `test_reclick_restarts_from_frame` (nearer placement rule). Replace `test_first_keyframe_must_be_frame_zero` with a test that a key frame on any frame works. Verify: tests pass.
+- [x] 7.5 `write_tracks` and `examples/track_video.py`: casting direction defaults to `"auto"`. Needs `auto-casting-direction` applied first. Verify: written folder with `"auto"` loads and converts.
+- [x] 7.6 Overlay draws suspect points in their own colour. Verify: `test_overlay_marks_points` extended.
+- [x] 7.7 Docs: `docs/stroke_extraction.rst` tracking section says points may be placed on any frame and explains suspect frames. Verify: docs build has no new warnings from this page.
 
 ## Workflow follow-up
 

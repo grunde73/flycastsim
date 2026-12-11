@@ -93,6 +93,29 @@ is used in `rod_profile_pages.py`.
 **Export.** The stroke `butt` and `rod` are chosen when writing (defaults: the
 first two names). The others are written as extra columns.
 
+**Both directions of time.** Each placement starts two runs of the same
+`_step`: forward over frames in order, backward over frames in reverse. A run
+stops when the point is lost or reaches the next placement of that point in
+its direction. Per frame, the position comes from the nearer placement (earlier
+one on a tie). Where both runs reach a frame and differ by more than
+`DISAGREE_PX` (default 3 px, to tune on m1), the point is suspect there. This is
+the drift check the forward-backward test lacks: a point locked to background
+texture passes that test frame by frame, but its run disagrees with the run
+from a later re-click. Suspect points are written, not dropped: one of the two
+runs is right, and the user decides by placing again.
+
+**Backward reading in blocks.** The m1 clip is 4855 frames of 1 MB, about 5 GB
+grey, so the clip cannot be held. Backward runs read blocks of `BLOCK_FRAMES`
+(default 200, about 200 MB) in file order, from the end of the range toward
+the start, and step through each block in reverse, carrying the last point
+over to the next block. A block read is a seek plus a forward read; an image
+folder seeks for free, a video seeks to the nearest key frame. Alternative:
+decode the whole clip to a memory-mapped temp file; rejected, it costs 5 GB of
+disk and a full pass before the first result.
+
+**Window tool.** `track_points` drops the "frame 0 must be a key frame" rule,
+since a point placed on any frame is tracked back to the start.
+
 ## Risks / Trade-offs
 
 - **[Background lock-on] → forward-backward check and the re-click key.** Also

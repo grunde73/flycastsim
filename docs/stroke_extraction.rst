@@ -75,29 +75,42 @@ track folder.  It needs the ``video`` extra (``uv sync --extra video``)::
     uv run --extra video python examples/track_video.py --video clip.mov \
         --out my_cast --m-per-px 0.003
 
-In the window: ``k`` sets the two points (click the butt mark, then the rod
-mark); ``n`` and ``p`` step through frames; ``t`` tracks the whole clip and marks
-lost points; ``q`` writes the folder; ``Esc`` quits without writing.
+In the window: ``k`` sets the two points on any frame (click the butt mark,
+then the rod mark); ``n`` and ``p`` step through frames; ``t`` tracks the whole
+clip and marks lost points; ``q`` writes the folder; ``Esc`` quits without
+writing.  From each frame where the points are set they are tracked forward to
+the end and backward to the start, until lost or until the next frame where
+they are set.  Each frame takes the track from the nearer of those frames.
 
 * **Scale:** give ``--m-per-px``, or ``--length-m 0.50`` and click the two ends
   of a known length on frame 0.
 * **RSP:** ``--rsp-frame`` gives the frame at RSP.  Without it, the first frame
   is ``t = 0``.
-* **Direction:** ``--casting-direction left`` if the cast goes to the left in
-  the image.
+* **Direction:** by default ``auto``, found from the cast through the RSP (see
+  `Several casts in one clip`_).  ``--casting-direction left`` or ``right``
+  states it.
 * **Source:** a video file, or a folder of still images (TIFF, PNG, JPEG, BMP)
   read in filename order.  A folder has no frame rate, so give ``--fps``.
 
 The page (*Stroke from video*) goes further: any number of named points, each
-placed on the frame where it first shows (a point that enters the frame later
-is blank before that); enhancement before tracking (subtract a background,
+placed on any frame where it shows (a point that enters the frame later is
+lost before that); enhancement before tracking (subtract a background,
 stretch the contrast, CLAHE), which is not saved in the output; zoom for
 placing points; and frame-by-frame playback that can stop at the first lost
 point.  When saving, choose which two points are the stroke ``butt`` and
 ``rod``; the others are written as extra columns.
-* **Lost points** are not guessed.  A point is lost when it leaves the frame or
-  fails a forward-backward check, or sits on a patch too flat to follow.  Press ``k`` on a later frame to re-click it,
-  then ``t``.  Frames where either point is lost are left out of ``tracks.csv``.
+
+* **Lost points** are not guessed.  A point is lost when it leaves the frame,
+  fails a forward-backward check, or sits on a patch too flat to follow.  Press
+  ``k`` on another frame to place it again, then ``t``.  Frames where either
+  point is lost are left out of ``tracks.csv``.
+* **Suspect points** are drawn red with a ``?``.  Between two frames where a
+  point is placed, the forward track from one and the backward track from the
+  other both reach each frame.  Where they differ by more than ``DISAGREE_PX``
+  (3 px) one of them has drifted, for example onto background texture.  The
+  point is kept, from the nearer placement; place it again near the suspect
+  frames to settle it.  Reading backward, the clip is read in blocks of
+  ``BLOCK_FRAMES`` (200) frames, so a long clip is never held whole.
 
 The written folder works with ``stroke_from_tracks.py --tracks my_cast``.
 Limit: the tracker follows the points with image texture only.  A mark or the
@@ -153,7 +166,8 @@ Track file format
        Default ``"down"`` for pixels and ``"up"`` for metres.
    * - ``casting_direction``
      - ``"right"`` (default) or ``"left"``: where the cast goes in the table's
-       ``x``.
+       ``x``.  ``"auto"``: the cast through RSP sets it, from the way the rod
+       turns there.  See `Several casts in one clip`_.
    * - ``rsp``
      - ``{"frame": ...}`` or ``{"t": ...}``: the RSP instant, in the table's
        time base.  It must lie inside the track.
@@ -192,7 +206,22 @@ The result holds the stroke, the **raw samples** (the angle and hand position
 of each tracked frame before smoothing) and the RMS deviation of the stroke
 from them.  Plot the raw samples against the stroke to see whether the
 smoothing has flattened the stop.  The stroke's metadata records the tracks,
-the frame rate, the smoothing and the deviations.
+the frame rate, the smoothing, the deviations and the casting direction used.
+
+Several casts in one clip
+------------------------------
+A clip of false casting holds casts both ways (right, left, right, ...).  It
+becomes one long stroke with one RSP.  With ``casting_direction`` set to
+``"auto"``, the cast through RSP sets :math:`+x`: if the rod turns toward
+:math:`+x` of the table at RSP (its angle, with :math:`y` up, falls), the
+direction is ``"right"``, else ``"left"``.  The turn rate is a straight-line
+fit of the angle within 10 ms of RSP.  If the rod there turns at less than a
+tenth of its peak rate over the clip, as at the stop between two casts, the
+conversion fails rather than guess: move RSP into a cast.
+
+``"auto"`` does not tell a forward cast from a back cast; from the side the two
+look alike mirrored.  Expect the moving-ends warning on such a clip, since the
+rod still moves at both ends.
 
 Method
 ------------------------------

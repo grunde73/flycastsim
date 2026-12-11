@@ -32,6 +32,11 @@ This is a new capability, so a proposal is required (`openspec/config.yaml`:
   zoom for placing points; frame-by-frame playback with stop on the first lost
   point; the stroke `butt` and `rod` chosen at export, other points as extra
   columns.
+- Added for clips with several casts (m1: 9.7 s of false casting): points
+  placed on any frame are tracked both forward and backward in time; between
+  two placements of a point the nearer one wins, and frames where the two
+  tracks disagree are marked suspect. The casting direction may be left as
+  `"auto"` (found from the RSP, change `auto-casting-direction`).
 - **Future, not in this change:** reading standard tracking exports (Tracker,
   Kinovea) so tracks can come from other programs. Noted so the format choice
   here does not block it.

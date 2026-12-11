@@ -1,4 +1,5 @@
 """Tests for the video point tracker on synthetic clips (needs the video extra)."""
+import dataclasses
 import sys
 
 import numpy as np
@@ -13,10 +14,20 @@ import cv2
 
 
 def _dot_frames(xs, y=120, shape=(240, 320), radius=6):
-    """Greyscale frames with a bright dot at ``(xs[i], y)`` in frame ``i``."""
+    """Greyscale frames with a bright dot at ``(xs[i], y)`` in frame ``i`` (none if NaN)."""
     for x in xs:
         frame = np.zeros(shape, np.uint8)
-        cv2.circle(frame, (int(x), y), radius, 255, -1)
+        if np.isfinite(x):
+            cv2.circle(frame, (int(x), y), radius, 255, -1)
+        yield frame
+
+
+def _two_dot_frames(xs):
+    """Frames with two dots moving together, at ``y`` 80 and 160."""
+    for x in xs:
+        frame = np.zeros((240, 320), np.uint8)
+        for y in (80, 160):
+            cv2.circle(frame, (int(x), y), 6, 255, -1)
         yield frame
 
 
@@ -59,18 +70,90 @@ def test_reclick_restarts_from_frame():
     xs = 40 + 3 * np.arange(60)
     frames = list(_dot_frames(xs))
     first = np.array([[xs[0], 120.0], [xs[0], 120.0]])
-    again = np.array([[xs[30], 120.0], [xs[30], 120.0]])
+    again = np.array([[xs[30], 121.0], [xs[30], 121.0]])
     base = track_points(frames, {0: first})
+    only = track_points(frames, {30: again})
     res = track_points(frames, {0: first, 30: again})
-    assert np.array_equal(res.points[:30], base.points[:30], equal_nan=True)
+    # Frames 0-15 are nearer frame 0 (15 is a tie: the earlier wins).
+    assert np.array_equal(res.points[:16], base.points[:16], equal_nan=True)
+    assert np.array_equal(res.points[16:], only.points[16:], equal_nan=True)
     assert np.allclose(res.points[30], again)
     assert not res.lost.any()
 
 
-def test_first_keyframe_must_be_frame_zero():
-    frames = list(_dot_frames([40, 43]))
-    with pytest.raises(ValueError, match="frame 0"):
-        track_points(frames, {1: np.zeros((2, 2))})
+def test_keyframe_on_any_frame():
+    xs = 40 + 3 * np.arange(20)
+    start = np.array([[xs[5], 120.0], [xs[5], 120.0]])
+    res = track_points(list(_dot_frames(xs)), {5: start})
+    assert not res.lost.any()
+    assert np.all(np.abs(res.points[:, :, 0] - xs[:, None]) < 1.0)
+
+
+def test_tracks_both_ways():
+    from flycastsim.video import track_named
+
+    xs = 40 + 3 * np.arange(60)
+    res = track_named(list(_dot_frames(xs)), {"p": {30: [xs[30], 120.0]}})
+    assert not res.lost.any() and not res.suspect.any()
+    assert np.all(np.abs(res.points[:, 0, 0] - xs) < 1.0)
+    assert np.all(np.abs(res.points[:, 0, 1] - 120.0) < 1.0)
+
+
+def test_nearer_placement_wins():
+    from flycastsim.video import track_named
+
+    xs = 40 + 3 * np.arange(50)
+    # Placed on the upper dot on frame 10, on the lower dot on frame 40.
+    res = track_named(list(_two_dot_frames(xs)),
+                      {"p": {10: [xs[10], 80.0], 40: [xs[40], 160.0]}})
+    y = res.points[:, 0, 1]
+    assert np.all(np.abs(y[:26] - 80.0) < 1.0)      # 0-9 only from 10; 25 is a tie
+    assert np.all(np.abs(y[26:] - 160.0) < 1.0)
+
+
+def test_disagreement_marks_suspect():
+    from flycastsim.video import track_named
+
+    xs = 40 + 3 * np.arange(60)
+    res = track_named(list(_two_dot_frames(xs)),
+                      {"p": {0: [xs[0], 80.0], 40: [xs[40], 160.0]}})
+    # Both runs reach frames 1-39 and are 80 px apart there; frames 0 and 40
+    # are placements, and after 40 only the forward run reaches.
+    assert res.suspect[1:40, 0].all()
+    assert not res.suspect[0, 0] and not res.suspect[40:, 0].any()
+
+
+def test_backward_blocks_match_in_memory(monkeypatch):
+    from flycastsim.video import track_named, tracker
+
+    sizes = []
+
+    class Counted(list):
+        def __getitem__(self, index):
+            if isinstance(index, slice):
+                sizes.append(len(range(*index.indices(len(self)))))
+            return super().__getitem__(index)
+
+    xs = 40 + 3 * np.arange(30)
+    frames = list(_dot_frames(xs))
+    # Reference: one run forward over the frames reversed, all in memory.
+    ref = track_named(frames[::-1], {"p": {0: [xs[-1], 120.0]}})
+    monkeypatch.setattr(tracker, "BLOCK_FRAMES", 7)
+    counted = Counted(frames)
+    res = track_named(counted, {"p": {29: [xs[-1], 120.0]}})
+    assert max(sizes) <= 7 and len(sizes) > 2
+    assert np.array_equal(res.points, ref.points[::-1], equal_nan=True)
+
+
+def test_clip_frames_reads_a_block(tmp_path):
+    from flycastsim.video import ClipFrames
+
+    xs = 40 + 3 * np.arange(30)
+    clip = ClipFrames(_write_clip(tmp_path / "clip.mp4", xs))
+    assert len(clip) == 30
+    block = clip[10:17]
+    assert len(block) == 7
+    assert abs(int(np.argmax(block[0][120])) - xs[10]) <= 6
 
 
 def _write_clip(path, xs, fps=240.0):
@@ -113,6 +196,23 @@ def test_lost_frames_left_out_of_table(tmp_path):
     assert len(tracks.t) == kept
 
 
+def test_auto_direction_written_and_converts(tmp_path):
+    from flycastsim.fem import load_stroke
+    from flycastsim.fem.tracks import stroke_from_tracks, tracks_from_stroke
+    from flycastsim.video import TrackedPoints
+
+    tr = tracks_from_stroke(load_stroke("cast1"), m_per_px=0.003)
+    pts = np.stack([tr.butt, tr.rod], axis=1)
+    no = np.zeros(pts.shape[:2], bool)
+    res = TrackedPoints(names=("butt", "rod"), points=pts, lost=no, suspect=no)
+    rsp = int(np.argmin(np.abs(tr.t - tr.rsp_t)))
+    loaded = load_tracks(write_tracks(res, tr.fps, tmp_path, name="c",
+                                      m_per_px=0.003, rsp_frame=rsp))
+    assert loaded.casting_direction == "auto"
+    stroke = stroke_from_tracks(loaded, smoothing=False).stroke
+    assert stroke.meta["source"]["casting_direction"] == "right"
+
+
 def test_scale_from_known_length():
     assert scale_from_clicks((100, 100), (400, 100), 0.5) == pytest.approx(0.5 / 300)
 
@@ -134,6 +234,10 @@ def test_overlay_marks_points():
     out = draw_tracks(frame, res, 0, {0: start})
     assert frame.sum() == 0             # input untouched
     assert out[30, 40].any()            # points drawn at their position
+    from flycastsim.video.overlay import SUSPECT_COLOUR
+
+    marked = dataclasses.replace(res, suspect=np.ones_like(res.suspect))
+    assert tuple(draw_tracks(frame, marked, 1, {})[30, 43]) == SUSPECT_COLOUR
 
 
 def test_folder_natural_order(tmp_path):
@@ -163,15 +267,15 @@ def test_folder_needs_fps(tmp_path):
 def test_point_starts_later():
     from flycastsim.video import track_named
 
-    xs = 40 + 3 * np.arange(40)
+    xs = 40 + 3 * np.arange(40.0)
+    xs[:12] = np.nan                    # the dot shows from frame 12
     frames = list(_dot_frames(xs))
-    # Point "tip" enters on frame 12, where the dot is.
-    starts = {"butt": {0: [xs[0], 120.0]},
-              "tip": {12: [xs[12], 120.0]}}
+    starts = {"butt": {20: [xs[20], 120.0]},
+              "tip": {20: [xs[20], 120.0]}}
     res = track_named(frames, starts)
     assert res.names == ("butt", "tip")
-    assert np.all(np.isnan(res.points[:12, 1]))
-    assert not res.lost[:, 1].any()
+    assert np.all(np.isnan(res.points[:12, 1])) and res.lost[:12, 1].all()
+    assert not res.lost[12:, 1].any()
     assert np.all(np.abs(res.points[12:, 1, 0] - xs[12:]) < 1.0)
 
 

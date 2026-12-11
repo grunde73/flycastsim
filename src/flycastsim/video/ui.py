@@ -2,10 +2,10 @@
 
 Keys:
   n / p   next / previous frame
-  k       set the two points on this frame (click butt, then rod); a later key
-          press on the same frame replaces them (re-click)
+  k       set the two points on this frame (click butt, then rod); any frame
+          works, each is tracked both ways; on the same frame it replaces them
   t       track the whole clip with the current key frames and draw the result
-  q       track, write the folder and quit (needs a key frame on frame 0)
+  q       track, write the folder and quit (needs a key frame)
   Esc     quit without writing (or cancel a click sequence)
 """
 from __future__ import annotations
@@ -16,9 +16,9 @@ import numpy as np
 
 from flycastsim.video.overlay import draw_tracks
 from flycastsim.video.tracker import (
+    ClipFrames,
     _cv2,
     colour_frame,
-    grey_frames,
     track_points,
     video_info,
     write_tracks,
@@ -69,7 +69,7 @@ def _overlay(cv2, img: np.ndarray, i: int, keys: dict, result, status: str):
 
 def run_tracker(video, dest, *, name: str, m_per_px: float | None = None,
                 length_m: float | None = None, rsp_frame: int | None = None,
-                casting_direction: str = "right",
+                casting_direction: str = "auto",
                 fps: float | None = None) -> Path | None:
     """Open the tracker window on ``video``; write the folder on ``q``.
 
@@ -110,18 +110,18 @@ def run_tracker(video, dest, *, name: str, m_per_px: float | None = None,
                 except _Cancelled:
                     pass
             elif key == ord("t"):
-                if 0 not in keys:
-                    status = "set points on frame 0 first (k)"
+                if not keys:
+                    status = "set the points first (k)"
                     continue
-                result = track_points(grey_frames(video), keys)
+                result = track_points(ClipFrames(video, fps), keys)
                 status = f"lost frames: butt {int(result.lost[:, 0].sum())}, rod {int(result.lost[:, 1].sum())}"
             elif key == _ESC:
                 return None
             elif key == ord("q"):
-                if 0 not in keys:
-                    status = "set points on frame 0 first (k)"
+                if not keys:
+                    status = "set the points first (k)"
                     continue
-                result = track_points(grey_frames(video), keys)
+                result = track_points(ClipFrames(video, fps), keys)
                 return write_tracks(result, fps, dest, name=name,
                                     m_per_px=m_per_px, rsp_frame=rsp_frame,
                                     casting_direction=casting_direction)

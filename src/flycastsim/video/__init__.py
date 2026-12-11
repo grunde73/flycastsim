@@ -1,8 +1,11 @@
 """Point tracking in video of a cast (optional: needs the ``video`` extra)."""
 from flycastsim.video.overlay import crop_around, draw_tracks, enhanced_bgr
 from flycastsim.video.tracker import (
+    BLOCK_FRAMES,
+    DISAGREE_PX,
     FB_THRESHOLD_PX,
     FLAT_STD,
+    ClipFrames,
     TrackedPoints,
     background_median,
     colour_frame,
@@ -17,8 +20,11 @@ from flycastsim.video.tracker import (
 from flycastsim.video.ui import run_tracker, scale_from_clicks
 
 __all__ = [
+    "BLOCK_FRAMES",
+    "DISAGREE_PX",
     "FB_THRESHOLD_PX",
     "FLAT_STD",
+    "ClipFrames",
     "TrackedPoints",
     "background_median",
     "colour_frame",
