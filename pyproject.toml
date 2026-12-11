@@ -1,14 +1,15 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "flycastsim"
-version = "0.0.2"
+version = "0.0.3"
 description = "Python package with functions for simulations of fly-casting"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "BSD-2-Clause" }
+license = "AGPL-3.0-or-later AND CC-BY-SA-4.0"
+license-files = ["LICENSE", "LICENSES/*"]
 authors = [
     { name = "Grunde Løvoll", email = "grunde@fiskekroken.org" },
 ]
@@ -18,7 +19,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Physics",
-    "License :: OSI Approved :: BSD License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
 ]
@@ -27,7 +27,7 @@ dependencies = [
     "scipy",
     "pandas",
     "plotly",
-    "pillow",
+    "pillow>=10.1",
     "pyyaml>=6.0.3",
 ]
 
@@ -71,6 +71,7 @@ include = [
     "src/flycastsim",
     "tests",
     "LICENSE",
+    "LICENSES",
     "README.md",
 ]
 

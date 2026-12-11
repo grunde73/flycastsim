@@ -89,6 +89,14 @@ def test_intro_presents_workflow(switch, monkeypatch):
         assert f"Available in **{CAST}**" in text
 
 
+@pytest.mark.parametrize("switch", [None, "1"])
+def test_intro_links_source(switch, monkeypatch):
+    """The Introduction links the source and names both licences."""
+    text = _text(_app(monkeypatch, switch))
+    assert "https://github.com/grunde73/flycastsim" in text
+    assert "AGPL-3.0-or-later" in text and "CC BY-SA 4.0" in text
+
+
 def test_hidden_cast_is_not_mentioned(monkeypatch):
     """With the switch off no visible page points at the cast section."""
     app = _app(monkeypatch)

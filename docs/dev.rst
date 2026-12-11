@@ -47,7 +47,6 @@ are:
 .. code-block:: text
 
     .
-    ├── Open_Sans                 (folder - fonts for the streamlit app)
     ├── README.md                 (main readme file)
     ├── pyproject.toml            (project metadata, deps, build + tool config)
     ├── uv.lock                   (uv lock file - pinned dependency versions)

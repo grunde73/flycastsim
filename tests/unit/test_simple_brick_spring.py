@@ -2,7 +2,7 @@
 """
 import numpy as np
 
-from flycastsim import brick_spring_simple
+from flycastsim import BrickSpringAnim, brick_spring_simple
 
 
 def test_against_analytic():
@@ -49,3 +49,9 @@ def test_against_analytic():
     va3 = 10 + d0 * np.sqrt(k/m) * np.sin(np.sqrt(k/m) * t3)
     assert np.allclose(xa3, df["brick position"], rtol=1e-03)
     assert np.allclose(va3, df["brick speed"], rtol=1e-03)
+
+def test_animation_needs_no_font_file():
+    """Frames draw with Pillow's built-in font when no font is given."""
+    df = brick_spring_simple(0.9, 0.01, 1.0, [0, 0], [1.0, 0.3], [0, 0, 0])
+    frame = BrickSpringAnim(df)[0]
+    assert frame.size[0] > 0

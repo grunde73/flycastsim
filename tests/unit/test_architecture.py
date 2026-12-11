@@ -31,10 +31,15 @@ def test_app_imports_only_public_api(name):
     assert not private, private
 
 
-def test_wheel_ships_bundled_data(tmp_path):
+@pytest.fixture(scope="module")
+def wheel(tmp_path_factory):
+    out = tmp_path_factory.mktemp("wheel")
     subprocess.run(["uv", "build", "--wheel", "--quiet",
-                    "--out-dir", str(tmp_path)], cwd=ROOT, check=True)
-    wheel = next(tmp_path.glob("*.whl"))
+                    "--out-dir", str(out)], cwd=ROOT, check=True)
+    return next(out.glob("*.whl"))
+
+
+def test_wheel_ships_bundled_data(wheel):
     with zipfile.ZipFile(wheel) as zf:
         shipped = set(zf.namelist())
     src = ROOT / "src"
@@ -43,3 +48,13 @@ def test_wheel_ships_bundled_data(tmp_path):
                 for p in (src / "flycastsim" / "data").rglob(suffix)}
     assert expected
     assert expected <= shipped
+
+
+def test_wheel_states_licences(wheel):
+    with zipfile.ZipFile(wheel) as zf:
+        names = zf.namelist()
+        meta = zf.read(next(n for n in names if n.endswith("/METADATA"))).decode()
+        texts = [zf.read(n).decode() for n in names if "/licenses/" in n]
+    assert "License-Expression: AGPL-3.0-or-later AND CC-BY-SA-4.0" in meta
+    assert any("GNU AFFERO GENERAL PUBLIC LICENSE" in t for t in texts)
+    assert any("Attribution-ShareAlike 4.0 International" in t for t in texts)

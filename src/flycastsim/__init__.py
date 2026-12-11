@@ -22,4 +22,4 @@ from .rod import compute_swingweight as swingweight
 from .sho import BrickSpringAnim, animate_brick_spring, plot_brick_spring
 from .sho import simple_sim as brick_spring_simple
 
-__version__ = "0.0.2"
+__version__ = "0.0.3"

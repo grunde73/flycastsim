@@ -120,8 +120,9 @@ if topic[1] == 0:
              1. A design tool to explore the effect of different rod tapers and line profiles
 
              The full sourcecode is available on GitHub
-             [https://github.com/grunde73/flycastsim](https://github.com/grunde73/flycastsim).
-             And updated documentation is found here:
+             [https://github.com/grunde73/flycastsim](https://github.com/grunde73/flycastsim),
+             licensed AGPL-3.0-or-later for the code and CC BY-SA 4.0 for
+             the data.  And updated documentation is found here:
              [https://grunde73.github.io/flycastsim/](https://grunde73.github.io/flycastsim/).
              
              

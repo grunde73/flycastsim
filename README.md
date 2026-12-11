@@ -174,6 +174,21 @@ that ships with Streamlit into `.agents/skills` and `.claude/skills`. The
 links point into `.venv`, so they only work after `uv sync` with Python 3.15.
 
 
+## License
+Copyright 2021-2026 Grunde Løvoll.
+
+- **Code** (the package, the app, tests, examples, notebooks and scripts):
+  [AGPL-3.0-or-later](./LICENSE). If you run a changed version as a web
+  service, you must offer its source to the users.
+- **Data and docs**: the measurements, photos and video in `assets/`, the
+  bundled data in `src/flycastsim/data/`, and the prose in `docs/`:
+  [CC BY-SA 4.0](./LICENSES/CC-BY-SA-4.0.txt).
+- **Agent tooling** in `.claude/` and `.github/` keeps its own licences,
+  stated next to the files.
+
+Version 0.0.2 and earlier were released under BSD-2-Clause.
+
+
 ## Disclaimer
 > "Essentially, all models are wrong, but some are useful."
 > George E. P. Box

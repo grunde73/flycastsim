@@ -18,7 +18,7 @@
 # -- Project information -----------------------------------------------------
 
 project = 'flycastsim'
-copyright = '2021, Grunde Løvoll'
+copyright = '2021-2026, Grunde Løvoll'
 author = 'Grunde Løvoll'
 
 from flycastsim import __version__ as version

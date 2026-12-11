@@ -2,16 +2,10 @@
 Helper functions to deal with data from brick-spring-car
 modelling.
 """
-import os
-
 import numpy as np
 import plotly.graph_objects as go
 from PIL import Image, ImageDraw, ImageFont
 from plotly.subplots import make_subplots
-
-_c_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-_updir = os.path.split(_c_dir)[0]
-FONT_FILE = os.path.join(_updir, 'Open_Sans', 'OpenSans-Regular.ttf')
 
 
 def _group_columns(plot_cols):
@@ -313,7 +307,7 @@ class BrickSpringAnim:
         self.data = df
 
         if font is None:
-            self.font = ImageFont.truetype(FONT_FILE, 20)
+            self.font = ImageFont.load_default(size=20)
         else:
             self.font = font
 

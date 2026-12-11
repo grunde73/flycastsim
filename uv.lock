@@ -429,7 +429,7 @@ wheels = [
 
 [[package]]
 name = "flycastsim"
-version = "0.0.2"
+version = "0.0.3"
 source = { editable = "." }
 default-groups = ["app", "dev"]
 dependencies = [
@@ -471,7 +471,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "opencv-python", marker = "extra == 'video'" },
     { name = "pandas" },
-    { name = "pillow" },
+    { name = "pillow", specifier = ">=10.1" },
     { name = "plotly" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "scipy" },
