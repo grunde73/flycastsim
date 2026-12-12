@@ -34,6 +34,7 @@ Linting/formatting uses [ruff](https://docs.astral.sh/ruff/) (configured in
 - Auto-fix: `uv run ruff check --fix .`
 - Format: `uv run ruff format .` (the repo isn't formatted with it yet, so it
   isn't enforced; don't reformat unrelated code)
+- All pre-commit checks: `uv run pre-commit run --all-files`
 
 Ruff config notes: the `S` security rules are on, on top of the defaults.
 `__init__.py` files ignore `F401` (they re-export the public API); tests ignore
@@ -44,6 +45,26 @@ and `S101`/`S603`/`S607` (asserts and subprocess calls); `examples/` ignores
 `requirements.txt` is auto-generated via `uv export` (for plain-pip / Streamlit
 Cloud); regenerate it rather than editing by hand. To upgrade the locked Python
 dependencies and regenerate it, run `scripts/upgrade_dependencies.sh`.
+
+## Spec workflow (OpenSpec)
+
+Behaviour and constraints are specified in `openspec/specs/`; project-wide
+constraints are in `openspec/specs/architecture/spec.md`. Changes go through
+`/opsx:propose`, `/opsx:apply` and `/opsx:archive` (`/opsx-…` in Copilot).
+
+- **Proposal required**: numerics that can change converged solutions, public
+  API changes, data format changes, new capabilities, fit method changes, and
+  changes to an architecture requirement. Other changes skip proposals, such as
+  measurement data, new fitted rods in an existing format, bug fixes restoring
+  specified behaviour, refactors, and docs.
+- If a change started without a proposal turns out to need a spec change, stop
+  and write the proposal first. A bug where the spec is wrong counts.
+- Add a capability spec when first changing an area that has none.
+- Install the hooks with
+  `uv run pre-commit install --hook-type pre-commit --hook-type pre-push`, and don't bypass them with
+  `--no-verify`. They need `openspec` (`npm install -g @fission-ai/openspec`,
+  which requires Node 22.12 or newer).
+  The full test suite runs in CI, not in the hook.
 
 ## Architecture (the big picture)
 
@@ -90,3 +111,11 @@ are cached on disk keyed by a fingerprint of the package source
 - Physics references (papers, source equations) are cited in docstrings — when
   adding/altering a model, cite the source and note any simplification, matching
   the existing docstring style.
+
+## Branches and remotes
+
+`main` is the same in the private development repository (`origin`) and the
+public one (`public`). Unfinished work lives on `feature/*` branches, pushed
+to `origin` only; a finished feature is squash-merged into `dev` or `main`.
+Only `main` is pushed to `public` (the `public-push` pre-push hook refuses
+anything else). See `docs/dev.rst`.

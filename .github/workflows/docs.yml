@@ -51,6 +51,8 @@ jobs:
 
   deploy:
     needs: build
+    # Pages is set up for the public repository only; main is pushed to both.
+    if: github.repository == 'grunde73/flycastsim'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

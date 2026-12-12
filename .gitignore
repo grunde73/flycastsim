@@ -130,3 +130,6 @@ dmypy.json
 
 # Local data
 /data/
+
+# Private agent instructions (Claude Code reads them next to CLAUDE.md)
+CLAUDE.local.md

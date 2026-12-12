@@ -102,6 +102,24 @@ To upgrade the locked Python dependencies and regenerate the pip-compatible
 every week.
 
 
+Branches and remotes
+---------------------
+The repository has two remotes with the same ``main``: ``origin`` (the
+private development repository) and ``public``
+(`grunde73/flycastsim <https://github.com/grunde73/flycastsim>`_).
+
+* Unfinished work lives on ``feature/*`` branches, pushed to ``origin`` only.
+  Merge ``main`` into a long-lived feature branch now and then.
+* A finished feature is squash-merged into ``dev`` (to collect several) or
+  straight into ``main``, as one commit.
+* ``main`` is pushed to both: ``git push origin main`` and
+  ``git push public main``.
+* The ``public-push`` pre-push hook refuses any other branch or tag to the
+  public repository.  Install the hooks with::
+
+      uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+
+
 Documentation
 ---------------
 The documentation is built using `Sphinx <https://www.sphinx-doc.org/en/master/index.html>`_
